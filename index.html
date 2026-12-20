@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#101418">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>設備巡檢相機</title>
+<style>
+:root{
+  --bg:#101418; --panel:#1b2128; --panel2:#242c35; --line:#323c47; --text:#eef2f5; --mute:#9aa7b4;
+  --accent:#ffb020; --accent-ink:#1a1200; --ok:#3ecf8e; --danger:#ff5d5d; --tab:58px;
+  --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:16px;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+input,select{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%;min-width:0}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.hidden{display:none!important}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* views */
+.view{position:fixed;inset:0 0 calc(var(--tab) + var(--safe-b)) 0;display:none;overflow:auto}
+.view.active{display:block}
+#view-camera{overflow:hidden;background:#000}
+
+/* tab bar */
+.tabbar{position:fixed;left:0;right:0;bottom:0;height:calc(var(--tab) + var(--safe-b));padding-bottom:var(--safe-b);
+  display:flex;background:#0b0e11;border-top:1px solid #222a33;z-index:20}
+.tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mute);text-decoration:none;font-size:12px}
+.tabbar a.on{color:var(--accent)}
+
+/* camera */
+#video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#video.mirror{transform:scaleX(-1)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+#flash.on{opacity:.8;transition:none}
+.cam-top{position:absolute;left:0;right:0;top:0;padding:calc(10px + var(--safe-t)) 12px 18px;
+  background:linear-gradient(#000c,#0000);display:flex;gap:10px;align-items:flex-start}
+.dev-pill{flex:1;min-width:0;text-align:left;background:#0009;border:1px solid #ffffff2a;border-radius:14px;padding:8px 12px}
+.dev-pill .n{display:flex;align-items:center;gap:6px;font-weight:700;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dev-pill .c{color:var(--accent);font-size:13px;font-weight:600}
+.icon-btn{width:46px;height:46px;border-radius:50%;background:#0009;border:1px solid #ffffff2a;display:grid;place-items:center;flex:none}
+.pos-card{position:absolute;left:12px;top:calc(84px + var(--safe-t));background:#000a;border:1px solid #ffffff2a;border-radius:14px;padding:8px 14px;min-width:120px}
+.pos-card .lv{font-size:13px;color:var(--mute)}
+.pos-card .v{font-size:44px;font-weight:800;line-height:1.05;color:var(--accent);font-variant-numeric:tabular-nums}
+.pos-card .d{font-size:12px;color:var(--mute)}
+.cam-bottom{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 12px;background:linear-gradient(#0000,#000d 40%)}
+.name-prev{font-size:12px;color:#cfd6dd;text-align:center;margin-bottom:10px;word-break:break-all;font-family:ui-monospace,Consolas,monospace}
+.pos-row{display:flex;gap:10px;margin-bottom:14px}
+.pos-row button{flex:1;height:54px;border-radius:14px;background:#ffffff1c;border:1px solid #ffffff30;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
+.pos-row button.next{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);flex:1.4}
+.shutter-row{display:flex;align-items:center;justify-content:space-between;padding:0 6px}
+.thumb{width:58px;height:58px;border-radius:12px;overflow:hidden;border:2px solid #fff6;background:#222;display:grid;place-items:center}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.shutter{width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:#fff3;position:relative}
+.shutter::after{content:"";position:absolute;inset:6px;border-radius:50%;background:#fff;transition:transform .1s}
+.shutter:active::after{transform:scale(.88)}
+.shutter.busy::after{background:var(--accent)}
+.cam-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;color:#cfd6dd;background:#0b0e11}
+.cam-msg p{margin:0;max-width:340px;line-height:1.6}
+
+/* generic page */
+.page{padding:calc(14px + var(--safe-t)) 14px 90px}
+.page h1{font-size:22px;margin:4px 0 12px;display:flex;align-items:center;gap:8px}
+.search{position:relative;margin-bottom:12px}
+.search input{padding-left:40px}
+.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--mute);width:20px;height:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.card.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.dev-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.dev-h b{font-size:17px}
+.code{color:var(--accent);font-weight:700}
+.meta{color:var(--mute);font-size:13px;margin-top:4px;line-height:1.5}
+.row-btns{display:flex;gap:8px;margin-top:10px}
+.btn{height:42px;padding:0 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:15px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.dan{color:var(--danger)}
+.btn.grow{flex:1}
+.fab{position:fixed;right:18px;bottom:calc(var(--tab) + var(--safe-b) + 18px);height:56px;padding:0 20px;border-radius:28px;background:var(--accent);color:var(--accent-ink);font-weight:800;display:flex;align-items:center;gap:6px;box-shadow:0 6px 20px #0008;z-index:5}
+.empty{color:var(--mute);text-align:center;padding:40px 10px;line-height:1.7}
+.toolbar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.toolbar select{flex:1 1 180px;width:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:6px}
+.ph{position:relative;aspect-ratio:3/4;background:#222;border-radius:8px;overflow:hidden}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph span{position:absolute;left:0;right:0;bottom:0;padding:3px 5px;font-size:11px;background:#000b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.count{color:var(--mute);font-size:13px;margin:-4px 0 10px}
+
+/* dialogs */
+dialog{border:0;padding:0;background:var(--panel);color:var(--text);border-radius:18px;width:min(520px,94vw);max-height:90vh}
+dialog::backdrop{background:#000b}
+.dlg{padding:18px 16px 16px;display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow:auto}
+.dlg h2{margin:0;font-size:19px}
+.fld label{display:block;font-size:13px;color:var(--mute);margin-bottom:5px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{flex:1;height:40px;border-radius:8px;font-weight:600;color:var(--mute)}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
+.hint{font-size:12px;color:var(--mute);line-height:1.5}
+.err{color:var(--danger);font-size:14px;min-height:1em}
+.dlg-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+.pick-list{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}
+.pick{display:flex;justify-content:space-between;align-items:center;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;gap:10px}
+.pick.cur{border-color:var(--accent)}
+.pick small{color:var(--mute)}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px}
+.chk input{width:22px;height:22px;accent-color:var(--accent)}
+.set-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0}
+.set-row select{width:auto}
+
+/* viewer */
+#viewer{width:100vw;max-width:100vw;height:100%;max-height:100%;border-radius:0;background:#000}
+.vw{display:flex;flex-direction:column;height:100%}
+.vw-top{padding:calc(10px + var(--safe-t)) 12px 8px;display:flex;gap:10px;align-items:center}
+.vw-top .t{flex:1;min-width:0}
+.vw-top .t b{display:block;font-size:14px;word-break:break-all;font-family:ui-monospace,Consolas,monospace}
+.vw-top .t small{color:var(--mute)}
+.vw-img{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+.vw-img img{max-width:100%;max-height:100%;object-fit:contain}
+.vw-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;background:#0008;border-radius:10px;display:grid;place-items:center}
+.vw-nav.l{left:6px}.vw-nav.r{right:6px}
+.vw-bar{display:flex;gap:8px;padding:10px 12px calc(12px + var(--safe-b))}
+
+#toast{position:fixed;left:50%;bottom:calc(var(--tab) + var(--safe-b) + 170px);transform:translateX(-50%);background:#000d;border:1px solid #fff3;color:#fff;
+  padding:10px 16px;border-radius:12px;font-size:14px;max-width:92vw;word-break:break-all;z-index:100;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center}
+#toast.on{opacity:1}
+#banner{position:fixed;left:0;right:0;top:0;z-index:90;background:#7a2a00;color:#fff;font-size:13px;padding:calc(6px + var(--safe-t)) 12px 6px;text-align:center}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M20 7h-3l-2-3H9L7 7H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/><path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2"/><path d="M14 9v2h2M10 17v-2H8"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+</svg>
+
+<div id="banner" class="hidden"></div>
+
+<!-- ============ 相機 ============ -->
+<section id="view-camera" class="view">
+  <video id="video" playsinline muted autoplay></video>
+  <div id="flash"></div>
+
+  <div id="camMsg" class="cam-msg hidden">
+    <svg class="i" style="width:48px;height:48px"><use href="#i-cam"/></svg>
+    <p id="camMsgText">無法開啟即時相機。</p>
+    <button class="btn pri" id="btnRetryCam">重新開啟相機</button>
+    <button class="btn" id="btnSysCam">改用手機內建相機拍照</button>
+  </div>
+
+  <div id="camEmpty" class="cam-msg hidden">
+    <p>尚未建立任何設備。<br>請先新增設備，設定階層名稱、起始位置與移動方向。</p>
+    <button class="btn pri" id="btnFirstDev"><svg class="i"><use href="#i-plus"/></svg>新增設備</button>
+    <button class="btn" id="btnSample">加入預設設備（C-210 等 6 台）</button>
+  </div>
+
+  <div class="cam-top">
+    <button class="dev-pill" id="btnPickDev" aria-label="切換設備">
+      <div class="n"><span id="devName">尚未選擇設備</span><svg class="i" style="width:18px;height:18px"><use href="#i-down"/></svg></div>
+      <div class="c" id="devCode"></div>
+    </button>
+    <button class="icon-btn" id="btnSettings" aria-label="設定"><svg class="i"><use href="#i-gear"/></svg></button>
+  </div>
+
+  <div class="pos-card" id="posCard" role="button" aria-label="直接輸入位置">
+    <div class="lv" id="levelName">階層</div>
+    <div class="v" id="posVal">--</div>
+    <div class="d" id="posDir"></div>
+  </div>
+
+  <div class="cam-bottom">
+    <div class="name-prev" id="namePrev"></div>
+    <div class="pos-row">
+      <button id="btnPrev"><svg class="i"><use href="#i-left"/></svg><span>上一個</span></button>
+      <button id="btnNext" class="next"><span id="nextLbl">下一個</span><svg class="i"><use href="#i-right"/></svg></button>
+    </div>
+    <div class="shutter-row">
+      <button class="thumb" id="thumb" aria-label="最近照片"><svg class="i" style="color:#888"><use href="#i-img"/></svg></button>
+      <button class="shutter" id="shutter" aria-label="拍照"></button>
+      <button class="icon-btn" id="btnFlip" style="width:58px;height:58px" aria-label="切換前後鏡頭"><svg class="i"><use href="#i-flip"/></svg></button>
+    </div>
+  </div>
+  <input type="file" id="sysCam" accept="image/*" capture="environment" class="hidden">
+</section>
+
+<!-- ============ 設備 ============ -->
+<section id="view-devices" class="view">
+  <div class="page">
+    <h1>設備管理</h1>
+    <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="devSearch" type="search" placeholder="搜尋設備名稱或編號"></div>
+    <div id="devList"></div>
+  </div>
+  <button class="fab" id="btnAddDev"><svg class="i"><use href="#i-plus"/></svg>新增設備</button>
+</section>
+
+<!-- ============ 照片 ============ -->
+<section id="view-gallery" class="view">
+  <div class="page">
+    <h1>照片管理</h1>
+    <div class="toolbar">
+      <select id="galFilter"></select>
+      <button class="btn" id="btnZip"><svg class="i"><use href="#i-dl"/></svg>匯出 ZIP</button>
+      <button class="btn dan" id="btnDelAll"><svg class="i"><use href="#i-trash"/></svg>全部刪除</button>
+    </div>
+    <div class="count" id="galCount"></div>
+    <div class="grid" id="galGrid"></div>
+  </div>
+</section>
+
+<nav class="tabbar">
+  <a href="#camera" data-v="camera"><svg class="i"><use href="#i-cam"/></svg>相機</a>
+  <a href="#devices" data-v="devices"><svg class="i"><use href="#i-list"/></svg>設備</a>
+  <a href="#gallery" data-v="gallery"><svg class="i"><use href="#i-img"/></svg>照片</a>
+</nav>
+
+<!-- 設備編輯 -->
+<dialog id="dlgDev">
+  <form class="dlg" id="devForm" method="dialog" novalidate>
+    <h2 id="devFormTitle">新增設備</h2>
+    <div class="two">
+      <div class="fld"><label>設備名稱 *</label><input name="name" placeholder="例：蒸餾塔" maxlength="40"></div>
+      <div class="fld"><label>設備編號 *</label><input name="code" placeholder="例：C-100" maxlength="30" autocapitalize="characters"></div>
+    </div>
+    <div class="fld"><label>階層名稱 *</label><input name="levelName" list="levelOpts" placeholder="例：塔板、樓層、區域、管線" maxlength="12">
+      <datalist id="levelOpts"><option value="塔板"><option value="樓層"><option value="區域"><option value="管線"><option value="段"><option value="點位"></datalist></div>
+    <div class="fld"><label>移動方向</label>
+      <div class="seg" id="dirSeg"><button type="button" data-d="-1">遞減（90→89）</button><button type="button" data-d="1">遞增（1→2）</button></div></div>
+    <div class="two">
+      <div class="fld"><label>起始位置 *</label><input name="start" type="number" inputmode="numeric" step="1"></div>
+      <div class="fld"><label>移動間隔 *</label><input name="step" type="number" inputmode="numeric" min="1" step="1"></div>
+    </div>
+    <div class="two">
+      <div class="fld"><label>位置下限（可空白）</label><input name="min" type="number" inputmode="numeric" step="1"></div>
+      <div class="fld"><label>位置上限（可空白）</label><input name="max" type="number" inputmode="numeric" step="1"></div>
+    </div>
+    <div class="fld hidden" id="curFld"><label>目前巡檢位置</label>
+      <div style="display:flex;gap:8px"><input name="current" type="number" inputmode="numeric" step="1"><button type="button" class="btn" id="btnResetPos" style="flex:none">重設為起始</button></div></div>
+    <div class="hint" id="devPreview"></div>
+    <div class="err" id="devErr"></div>
+    <div class="dlg-btns"><button type="button" class="btn" data-close>取消</button><button type="submit" class="btn pri">儲存</button></div>
+  </form>
+</dialog>
+
+<!-- 快速切換設備 -->
+<dialog id="dlgPick">
+  <div class="dlg">
+    <h2>切換設備</h2>
+    <div class="search" style="margin:0"><svg class="i"><use href="#i-search"/></svg><input id="pickSearch" type="search" placeholder="搜尋名稱或編號"></div>
+    <div class="pick-list" id="pickList"></div>
+    <div class="dlg-btns"><button class="btn" id="btnPickManage">管理設備</button><button class="btn" data-close>關閉</button></div>
+  </div>
+</dialog>
+
+<!-- 直接輸入位置 -->
+<dialog id="dlgPos">
+  <form class="dlg" id="posForm" method="dialog" novalidate>
+    <h2>設定目前位置</h2>
+    <div class="fld"><label id="posFormLbl">位置</label><input name="pos" type="number" inputmode="numeric" step="1"></div>
+    <div class="err" id="posErr"></div>
+    <div class="dlg-btns"><button type="button" class="btn" data-close>取消</button><button type="submit" class="btn pri">確定</button></div>
+  </form>
+</dialog>
+
+<!-- 設定 -->
+<dialog id="dlgSet">
+  <div class="dlg">
+    <h2>設定</h2>
+    <label class="set-row chk"><span>拍照後自動前進到下一個位置</span><input type="checkbox" id="setAuto"></label>
+    <label class="set-row chk"><span>拍照後同時下載到手機（下載資料夾）</span><input type="checkbox" id="setDl"></label>
+    <label class="set-row chk"><span>照片加上浮水印（設備、位置、時間）</span><input type="checkbox" id="setStamp"></label>
+    <div class="set-row"><span>位置數字補零位數</span>
+      <select id="setPad"><option value="0">不補零（90）</option><option value="2">2 位（09）</option><option value="3">3 位（090）</option><option value="4">4 位（0090）</option></select></div>
+    <div class="hint" id="storeInfo"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn grow" id="btnExportCfg">備份設備設定</button>
+      <button class="btn grow" id="btnImportCfg">還原設備設定</button>
+      <button class="btn grow" id="btnPresets">補回預設設備</button>
+      <input type="file" id="cfgFile" accept="application/json,.json" class="hidden">
+    </div>
+    <div class="hint">設備巡檢相機 v2.0（HTML 離線版）・資料只存在本機，不使用網路。</div>
+    <div class="dlg-btns"><button class="btn pri" data-close>完成</button></div>
+  </div>
+</dialog>
+
+<!-- 確認 -->
+<dialog id="dlgAsk">
+  <form class="dlg" method="dialog">
+    <h2 id="askTitle"></h2>
+    <div id="askMsg" style="line-height:1.6"></div>
+    <label class="chk hidden" id="askChkRow"><input type="checkbox" id="askChk"><span id="askChkLbl"></span></label>
+    <div class="dlg-btns"><button class="btn" value="no">取消</button><button class="btn pri" value="ok" id="askOk">確定</button></div>
+  </form>
+</dialog>
+
+<!-- 照片檢視 -->
+<dialog id="viewer">
+  <div class="vw">
+    <div class="vw-top">
+      <div class="t"><b id="vwName"></b><small id="vwMeta"></small></div>
+      <button class="icon-btn" data-close aria-label="關閉"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="vw-img">
+      <img id="vwImg" alt="">
+      <button class="vw-nav l" id="vwPrev" aria-label="上一張"><svg class="i"><use href="#i-left"/></svg></button>
+      <button class="vw-nav r" id="vwNext" aria-label="下一張"><svg class="i"><use href="#i-right"/></svg></button>
+    </div>
+    <div class="vw-bar">
+      <button class="btn grow" id="vwShare"><svg class="i"><use href="#i-share"/></svg>分享</button>
+      <button class="btn grow" id="vwDl"><svg class="i"><use href="#i-dl"/></svg>下載</button>
+      <button class="btn grow dan" id="vwDel"><svg class="i"><use href="#i-trash"/></svg>刪除</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+ *  設備巡檢相機 v2（HTML 離線版）
+ *  - 資料：IndexedDB（devices / photos / kv），完全本機
+ *  - 相機：getUserMedia 即時預覽；不支援時改用系統相機（input capture）
+ * ===================================================================== */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+
+/* ---------------- 本機資料庫 ---------------- */
+const DB = {
+  db: null, mem: null,           // mem = IndexedDB 不可用時的記憶體備援
+  async open() {
+    try {
+      this.db = await new Promise((res, rej) => {
+        const r = indexedDB.open('plant-inspection-camera', 1);
+        r.onupgradeneeded = () => {
+          const db = r.result;
+          if (!db.objectStoreNames.contains('devices')) db.createObjectStore('devices', { keyPath: 'id' });
+          if (!db.objectStoreNames.contains('photos')) {
+            const s = db.createObjectStore('photos', { keyPath: 'id' });
+            s.createIndex('deviceId', 'deviceId');
+            s.createIndex('filename', 'filename', { unique: true });
+          }
+          if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+        };
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+        r.onblocked = () => rej(new Error('blocked'));
+      });
+      return true;
+    } catch (e) {
+      this.mem = { devices: new Map(), photos: new Map(), kv: new Map() };
+      return false;
+    }
+  },
+  _req(store, mode, fn) {
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(store, mode);
+      const r = fn(t.objectStore(store));
+      t.oncomplete = () => res(r && r.result);
+      t.onerror = () => rej(t.error);
+      t.onabort = () => rej(t.error || new Error('aborted'));
+    });
+  },
+  async all(store) {
+    if (this.mem) return [...this.mem[store].values()];
+    return this._req(store, 'readonly', s => s.getAll());
+  },
+  async get(store, key) {
+    if (this.mem) return this.mem[store].get(key);
+    return this._req(store, 'readonly', s => s.get(key));
+  },
+  async put(store, val, key) {
+    if (this.mem) { this.mem[store].set(key ?? val.id, val); return; }
+    return this._req(store, 'readwrite', s => key === undefined ? s.put(val) : s.put(val, key));
+  },
+  async del(store, key) {
+    if (this.mem) { this.mem[store].delete(key); return; }
+    return this._req(store, 'readwrite', s => s.delete(key));
+  },
+};
+
+/* ---------------- 狀態 ---------------- */
+const DEFAULT_SETTINGS = { curId: null, facing: 'environment', autoAdvance: false, autoDownload: true, stamp: false, pad: 3 };
+const S = {
+  devices: [],          // 設備
+  photos: [],           // 照片（含 blob、thumb）
+  names: new Set(),     // 已使用的檔名（避免重複）
+  set: { ...DEFAULT_SETTINGS },
+  filter: 'all',
+  viewList: [], viewIdx: -1,
+};
+const urlCache = new Map(); // photoId -> objectURL（縮圖）
+const cur = () => S.devices.find(d => d.id === S.set.curId) || null;
+const saveSettings = () => DB.put('kv', S.set, 'settings');
+const saveDevice = d => { d.updatedAt = Date.now(); return DB.put('devices', d); };
+const sortDevices = () => S.devices.sort((a, b) => a.code.localeCompare(b.code, 'zh-Hant', { numeric: true }));
+
+/* ---------------- 命名規則 ---------------- */
+const p2 = n => String(n).padStart(2, '0');
+const stamp14 = d => d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
+const fmtPos = (n, w) => (n < 0 ? '-' : '') + (w > 0 ? String(Math.abs(n)).padStart(w, '0') : String(Math.abs(n)));
+// 只移除檔案系統不允許的字元，保留中文
+const safe = s => String(s).trim().replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/\s+/g, '_');
+function buildName(d, pos, date) {
+  return `${safe(d.code)}_${safe(d.levelName)}${fmtPos(pos, +S.set.pad)}_${stamp14(date)}.jpg`;
+}
+function uniqueName(name) {
+  if (!S.names.has(name)) return name;
+  const base = name.replace(/\.jpg$/i, '');
+  let i = 2;
+  while (S.names.has(`${base}_${i}.jpg`)) i++;
+  return `${base}_${i}.jpg`;
+}
+
+/* ---------------- 位置移動 ---------------- */
+const inRange = (d, n) => !((d.min != null && n < d.min) || (d.max != null && n > d.max));
+// sign = +1 下一個；-1 上一個（依設備方向）
+function neighbor(d, sign) {
+  const n = d.current + sign * d.direction * d.step;
+  return inRange(d, n) ? n : null;
+}
+async function move(sign) {
+  const d = cur(); if (!d) return;
+  const n = neighbor(d, sign);
+  if (n == null) { toast(sign > 0 ? '已到達巡檢終點（上下限）' : '已在起點範圍邊界'); vibrate(80); return; }
+  d.current = n;
+  await saveDevice(d);
+  renderCamera();
+}
+
+/* ---------------- UI 小工具 ---------------- */
+let toastT;
+function toast(msg, ms = 2200) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
+}
+const vibrate = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+function banner(msg) { const b = $('#banner'); b.textContent = msg; b.classList.toggle('hidden', !msg); }
+function ask({ title, msg, ok = '確定', danger = false, check = null }) {
+  const dlg = $('#dlgAsk');
+  $('#askTitle').textContent = title; $('#askMsg').innerHTML = msg;
+  $('#askOk').textContent = ok; $('#askOk').style.background = danger ? 'var(--danger)' : ''; $('#askOk').style.borderColor = danger ? 'var(--danger)' : '';
+  $('#askChkRow').classList.toggle('hidden', !check); $('#askChk').checked = false;
+  if (check) $('#askChkLbl').textContent = check;
+  dlg.returnValue = '';
+  dlg.showModal();
+  return new Promise(res => dlg.addEventListener('close', () => res({ ok: dlg.returnValue === 'ok', checked: $('#askChk').checked }), { once: true }));
+}
+function downloadBlob(blob, name) {
+  const a = document.createElement('a'); const u = URL.createObjectURL(blob);
+  a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 15000);
+}
+function thumbURL(p) {
+  if (!urlCache.has(p.id)) urlCache.set(p.id, URL.createObjectURL(p.thumb || p.blob));
+  return urlCache.get(p.id);
+}
+const fmtTime = t => { const d = new Date(t); return `${d.getFullYear()}/${p2(d.getMonth() + 1)}/${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`; };
+const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
+
+/* ---------------- 相機 ---------------- */
+const Cam = {
+  stream: null, ic: null, wake: null, starting: false,
+  async start() {
+    if (this.starting) return; this.starting = true;
+    this.stop();
+    const video = $('#video');
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error(window.isSecureContext ? '此瀏覽器不支援即時相機。' : '目前不是安全連線（https），瀏覽器不允許開啟相機。');
+      }
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: S.set.facing }, width: { ideal: 1920 }, height: { ideal: 1440 } },
+      });
+      video.srcObject = this.stream;
+      video.classList.toggle('mirror', S.set.facing === 'user');
+      await video.play().catch(() => {});
+      const track = this.stream.getVideoTracks()[0];
+      this.ic = ('ImageCapture' in window) ? new ImageCapture(track) : null;
+      $('#camMsg').classList.add('hidden');
+      this.keepAwake();
+    } catch (e) {
+      const m = e && e.name === 'NotAllowedError' ? '相機權限被拒絕。請在瀏覽器網址列的設定中允許相機，或改用手機內建相機拍照。'
+        : e && e.name === 'NotFoundError' ? '找不到相機裝置。'
+        : (e && e.message) || '無法開啟即時相機。';
+      $('#camMsgText').textContent = m;
+      $('#camMsg').classList.remove('hidden');
+    } finally { this.starting = false; }
+  },
+  stop() {
+    if (this.stream) this.stream.getTracks().forEach(t => t.stop());
+    this.stream = null; this.ic = null;
+    $('#video').srcObject = null;
+    if (this.wake) { this.wake.release().catch(() => {}); this.wake = null; }
+  },
+  async keepAwake() {
+    try { if ('wakeLock' in navigator) this.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+  },
+  async grab() {
+    const video = $('#video');
+    if (this.ic && S.set.facing !== 'user') {
+      try {
+        const b = await Promise.race([this.ic.takePhoto(), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 5000))]);
+        if (b && b.size) return b;
+      } catch (e) { /* 改用畫面擷取 */ }
+    }
+    if (!video.videoWidth) throw new Error('相機尚未就緒');
+    const c = document.createElement('canvas');
+    c.width = video.videoWidth; c.height = video.videoHeight;
+    const g = c.getContext('2d');
+    if (S.set.facing === 'user') { g.translate(c.width, 0); g.scale(-1, 1); }
+    g.drawImage(video, 0, 0);
+    return await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('影像編碼失敗')), 'image/jpeg', 0.92));
+  },
+};
+
+async function makeThumb(blob) {
+  try {
+    const bmp = await createImageBitmap(blob);
+    const s = Math.min(1, 360 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close && bmp.close();
+    return await new Promise(r => c.toBlob(b => r(b || blob), 'image/jpeg', 0.8));
+  } catch (e) { return blob; }
+}
+async function stampImage(blob, lines) {
+  try {
+    const bmp = await createImageBitmap(blob);
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    const g = c.getContext('2d'); g.drawImage(bmp, 0, 0); bmp.close && bmp.close();
+    const fs = Math.round(Math.max(18, c.width / 38)), lh = fs * 1.35, pad = fs * 0.6, h = lines.length * lh + pad * 2;
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, c.height - h, c.width, h);
+    g.fillStyle = '#fff'; g.textBaseline = 'top'; g.font = `bold ${fs}px sans-serif`;
+    lines.forEach((l, i) => g.fillText(l, pad, c.height - h + pad + i * lh));
+    return await new Promise(r => c.toBlob(b => r(b || blob), 'image/jpeg', 0.92));
+  } catch (e) { return blob; }
+}
+
+let busy = false;
+async function capture(fromBlob) {
+  const d = cur();
+  if (!d) { toast('請先選擇設備'); return; }
+  if (busy) return;            // 序列化拍照，避免同時寫入
+  busy = true; $('#shutter').classList.add('busy');
+  try {
+    let blob = fromBlob || await Cam.grab();
+    const fl = $('#flash'); fl.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => fl.classList.remove('on')));
+    vibrate(30);
+    const now = new Date();
+    const pos = d.current;
+    if (S.set.stamp) blob = await stampImage(blob, [`${d.name} ${d.code}　${d.levelName} ${pos}`, fmtTime(now)]);
+    const filename = uniqueName(buildName(d, pos, now));
+    S.names.add(filename);
+    const rec = {
+      id: uid(), deviceId: d.id, deviceCode: d.code, deviceName: d.name, levelName: d.levelName,
+      position: pos, filename, createdAt: now.getTime(), size: blob.size, blob, thumb: await makeThumb(blob),
+    };
+    try { await DB.put('photos', rec); }
+    catch (e) { S.names.delete(filename); throw new Error('儲存失敗（' + (e && e.name === 'QuotaExceededError' ? '儲存空間不足' : (e && e.message || e)) + '）'); }
+    S.photos.unshift(rec);
+    if (S.set.autoDownload) downloadBlob(blob, filename);
+    toast('已儲存：' + filename);
+    if (S.set.autoAdvance) await move(+1); else renderCamera();
+  } catch (e) {
+    toast('拍照失敗：' + (e && e.message || e), 3500);
+  } finally {
+    busy = false; $('#shutter').classList.remove('busy');
+  }
+}
+
+/* ---------------- 畫面：相機 ---------------- */
+function renderCamera() {
+  const d = cur();
+  const none = S.devices.length === 0;
+  $('#camEmpty').classList.toggle('hidden', !none);
+  $('#devName').textContent = d ? d.name : (none ? '尚未建立設備' : '請選擇設備');
+  $('#devCode').textContent = d ? d.code : '';
+  $('#posCard').classList.toggle('hidden', !d);
+  $('#shutter').disabled = !d;
+  if (d) {
+    $('#levelName').textContent = d.levelName;
+    $('#posVal').textContent = d.current;
+    $('#posDir').textContent = `${d.direction < 0 ? '遞減 ↓' : '遞增 ↑'}・間隔 ${d.step}` + (d.min != null || d.max != null ? `・範圍 ${d.min ?? '—'}~${d.max ?? '—'}` : '');
+    const nx = neighbor(d, 1), pv = neighbor(d, -1);
+    $('#nextLbl').textContent = nx == null ? '已到終點' : `下一個 ${nx}`;
+    $('#btnNext').disabled = nx == null;
+    $('#btnPrev').disabled = pv == null;
+    $('#namePrev').textContent = buildName(d, d.current, new Date()).replace(/_\d{14}\.jpg$/, '_年月日時分秒.jpg');
+  } else {
+    $('#btnNext').disabled = $('#btnPrev').disabled = true; $('#nextLbl').textContent = '下一個'; $('#namePrev').textContent = '';
+  }
+  // 最近照片（目前設備）
+  const last = d ? S.photos.find(p => p.deviceId === d.id) : null;
+  $('#thumb').innerHTML = last ? `<img src="${thumbURL(last)}" alt="">` : '<svg class="i" style="color:#888"><use href="#i-img"/></svg>';
+}
+
+/* ---------------- 畫面：設備 ---------------- */
+const matchDev = (d, q) => !q || (d.name + ' ' + d.code + ' ' + d.levelName).toLowerCase().includes(q.toLowerCase());
+function renderDevices() {
+  const q = $('#devSearch').value.trim();
+  const list = S.devices.filter(d => matchDev(d, q));
+  const cnt = id => S.photos.filter(p => p.deviceId === id).length;
+  $('#devList').innerHTML = list.length ? list.map(d => `
+    <div class="card ${d.id === S.set.curId ? 'cur' : ''}">
+      <div class="dev-h"><b>${esc(d.name)}</b><span class="code">${esc(d.code)}</span></div>
+      <div class="meta">${esc(d.levelName)}・目前 <b style="color:var(--text)">${d.current}</b>・起始 ${d.start}・${d.direction < 0 ? '遞減' : '遞增'} ${d.step}
+        ${d.min != null || d.max != null ? `・範圍 ${d.min ?? '—'}~${d.max ?? '—'}` : ''}<br>照片 ${cnt(d.id)} 張</div>
+      <div class="row-btns">
+        <button class="btn pri grow" data-use="${d.id}">${d.id === S.set.curId ? '使用中・前往拍照' : '切換並拍照'}</button>
+        <button class="btn" data-edit="${d.id}">編輯</button>
+        <button class="btn dan" data-del="${d.id}">刪除</button>
+      </div>
+    </div>`).join('')
+    : `<div class="empty">${S.devices.length ? '找不到符合的設備' : '尚未建立設備<br>按右下角「新增設備」開始'}</div>`;
+}
+async function useDevice(id) {
+  S.set.curId = id; await saveSettings();
+  renderCamera();
+}
+
+/* 設備表單 */
+let editing = null, formDir = -1;
+function setDir(v) { formDir = v; $$('#dirSeg button').forEach(b => b.classList.toggle('on', +b.dataset.d === v)); updateDevPreview(); }
+function openDevForm(d) {
+  editing = d || null;
+  const f = $('#devForm').elements;
+  $('#devFormTitle').textContent = d ? '編輯設備' : '新增設備';
+  f.name.value = d ? d.name : ''; f.code.value = d ? d.code : '';
+  f.levelName.value = d ? d.levelName : '塔板';
+  f.start.value = d ? d.start : 1; f.step.value = d ? d.step : 1;
+  f.min.value = d && d.min != null ? d.min : ''; f.max.value = d && d.max != null ? d.max : '';
+  f.current.value = d ? d.current : '';
+  $('#curFld').classList.toggle('hidden', !d);
+  $('#devErr').textContent = '';
+  setDir(d ? d.direction : -1);
+  $('#dlgDev').showModal();
+}
+const numOrNull = v => (v === '' || v == null) ? null : (Number.isFinite(+v) ? Math.trunc(+v) : NaN);
+function readDevForm() {
+  const f = $('#devForm').elements;
+  return {
+    name: f.name.value.trim(), code: f.code.value.trim(), levelName: f.levelName.value.trim(),
+    start: numOrNull(f.start.value), step: numOrNull(f.step.value),
+    min: numOrNull(f.min.value), max: numOrNull(f.max.value),
+    current: editing ? numOrNull(f.current.value) : null, direction: formDir,
+  };
+}
+function validateDev(v) {
+  if (!v.name) return '請輸入設備名稱';
+  if (!v.code) return '請輸入設備編號';
+  if (!v.levelName) return '請輸入階層名稱';
+  if (v.start == null || Number.isNaN(v.start)) return '請輸入起始位置（整數）';
+  if (v.step == null || Number.isNaN(v.step) || v.step < 1) return '移動間隔需為 1 以上的整數';
+  if (Number.isNaN(v.min) || Number.isNaN(v.max)) return '上下限需為整數或空白';
+  if (v.min != null && v.max != null && v.min > v.max) return '下限不可大於上限';
+  if (!inRange(v, v.start)) return '起始位置超出上下限';
+  if (editing) {
+    if (v.current == null || Number.isNaN(v.current)) return '請輸入目前位置';
+    if (!inRange(v, v.current)) return '目前位置超出上下限';
+  }
+  const dup = S.devices.find(x => x.code.toLowerCase() === v.code.toLowerCase() && (!editing || x.id !== editing.id));
+  if (dup) return `設備編號「${v.code}」已存在（${dup.name}）`;
+  return '';
+}
+function updateDevPreview() {
+  const v = readDevForm();
+  if (!v.code || !v.levelName || v.start == null || Number.isNaN(v.start) || !v.step) { $('#devPreview').textContent = ''; return; }
+  const p = editing && v.current != null && !Number.isNaN(v.current) ? v.current : v.start;
+  const seq = [p]; let n = p;
+  for (let i = 0; i < 3; i++) { n = n + v.direction * v.step; if (!inRange(v, n)) break; seq.push(n); }
+  $('#devPreview').innerHTML = `巡檢順序：${seq.join(' → ')}${seq.length === 4 ? ' …' : '（終點）'}<br>檔名範例：${esc(buildName(v, p, new Date()))}`;
+}
+async function submitDevForm(ev) {
+  ev.preventDefault();
+  const v = readDevForm(); const err = validateDev(v);
+  if (err) { $('#devErr').textContent = err; return; }
+  let d;
+  if (editing) {
+    d = Object.assign(editing, v);
+  } else {
+    d = { id: uid(), createdAt: Date.now(), ...v, current: v.start };
+    S.devices.push(d);
+  }
+  await saveDevice(d);
+  sortDevices();
+  if (!editing || !cur()) { S.set.curId = d.id; await saveSettings(); }
+  $('#dlgDev').close();
+  toast(editing ? '已更新設備' : `已新增 ${d.name} ${d.code}`);
+  renderDevices(); renderCamera(); renderFilter();
+}
+async function deleteDevice(id) {
+  const d = S.devices.find(x => x.id === id); if (!d) return;
+  const n = S.photos.filter(p => p.deviceId === id).length;
+  const r = await ask({ title: '刪除設備', msg: `確定刪除「${esc(d.name)} ${esc(d.code)}」？<br>設備設定與巡檢位置將被移除。`, ok: '刪除', danger: true,
+    check: n ? `同時刪除此設備的 ${n} 張照片（無法復原）` : null });
+  if (!r.ok) return;
+  await DB.del('devices', id);
+  S.devices = S.devices.filter(x => x.id !== id);
+  if (r.checked) for (const p of S.photos.filter(p => p.deviceId === id)) await removePhoto(p, true);
+  if (S.set.curId === id) { S.set.curId = S.devices[0] ? S.devices[0].id : null; await saveSettings(); }
+  toast('已刪除設備');
+  renderDevices(); renderCamera(); renderFilter();
+}
+/* 預設設備：階層「層」，從最高層開始遞減到 #1，間隔 1 */
+const PRESETS = [['C-210', 90], ['C-220', 30], ['C-230', 63], ['C-240', 50], ['C-610', 40], ['C-630', 60]]
+  .map(([code, max]) => ({ name: code, code, levelName: '層', start: max, direction: -1, step: 1, min: 1, max }));
+async function addSamples(silent) {
+  let added = 0;
+  for (const s of PRESETS) {
+    if (S.devices.some(x => x.code.toLowerCase() === s.code.toLowerCase())) continue;
+    const d = { id: uid(), createdAt: Date.now(), ...s, current: s.start };
+    S.devices.push(d); await saveDevice(d); added++;
+  }
+  sortDevices();
+  if (!cur() && S.devices[0]) S.set.curId = S.devices[0].id;
+  S.set.seeded = true; await saveSettings();
+  renderCamera(); renderDevices(); renderFilter();
+  if (silent !== true) toast(added ? `已加入 ${added} 台預設設備` : '預設設備都已存在');
+}
+
+/* 快速切換 */
+function renderPick() {
+  const q = $('#pickSearch').value.trim();
+  const list = S.devices.filter(d => matchDev(d, q));
+  $('#pickList').innerHTML = list.length ? list.map(d => `
+    <button class="pick ${d.id === S.set.curId ? 'cur' : ''}" data-pick="${d.id}">
+      <span><b>${esc(d.name)}</b> <span class="code">${esc(d.code)}</span><br><small>${esc(d.levelName)} ${d.current}・${d.direction < 0 ? '遞減' : '遞增'}</small></span>
+      ${d.id === S.set.curId ? '<small style="color:var(--accent)">使用中</small>' : ''}
+    </button>`).join('') : `<div class="empty">${S.devices.length ? '找不到符合的設備' : '尚未建立設備'}</div>`;
+}
+
+/* ---------------- 畫面：照片 ---------------- */
+function filtered() {
+  const f = S.filter;
+  return S.photos.filter(p => f === 'all' || p.deviceId === f || (f === 'orphan' && !S.devices.some(d => d.id === p.deviceId)));
+}
+function renderFilter() {
+  const sel = $('#galFilter');
+  const orphan = S.photos.some(p => !S.devices.some(d => d.id === p.deviceId));
+  const opts = [`<option value="all">全部設備（${S.photos.length}）</option>`]
+    .concat(S.devices.map(d => `<option value="${d.id}">${esc(d.code)} ${esc(d.name)}（${S.photos.filter(p => p.deviceId === d.id).length}）</option>`));
+  if (orphan) opts.push(`<option value="orphan">已刪除的設備</option>`);
+  sel.innerHTML = opts.join('');
+  if (![...sel.options].some(o => o.value === S.filter)) S.filter = 'all';
+  sel.value = S.filter;
+}
+function renderGallery() {
+  renderFilter();
+  const list = filtered();
+  const total = list.reduce((s, p) => s + (p.size || 0), 0);
+  $('#galCount').textContent = list.length ? `${list.length} 張・${fmtSize(total)}` : '';
+  $('#btnZip').disabled = $('#btnDelAll').disabled = !list.length;
+  $('#galGrid').innerHTML = list.length ? list.map((p, i) => `
+    <button class="ph" data-ph="${i}"><img loading="lazy" src="${thumbURL(p)}" alt=""><span>${esc(p.levelName)} ${p.position}・${esc(p.deviceCode)}</span></button>`).join('')
+    : '<div class="empty" style="grid-column:1/-1">沒有照片</div>';
+}
+let viewURL = null;
+function openViewer(list, idx) {
+  S.viewList = list; S.viewIdx = idx;
+  showViewer();
+  if (!$('#viewer').open) $('#viewer').showModal();
+}
+function showViewer() {
+  const p = S.viewList[S.viewIdx]; if (!p) { $('#viewer').close(); return; }
+  if (viewURL) URL.revokeObjectURL(viewURL);
+  viewURL = URL.createObjectURL(p.blob);
+  $('#vwImg').src = viewURL;
+  $('#vwName').textContent = p.filename;
+  $('#vwMeta').textContent = `${p.deviceName} ${p.deviceCode}・${p.levelName} ${p.position}・${fmtTime(p.createdAt)}・${fmtSize(p.size || p.blob.size)}（${S.viewIdx + 1}/${S.viewList.length}）`;
+  $('#vwPrev').classList.toggle('hidden', S.viewIdx <= 0);
+  $('#vwNext').classList.toggle('hidden', S.viewIdx >= S.viewList.length - 1);
+}
+async function removePhoto(p, silent) {
+  await DB.del('photos', p.id);
+  S.photos = S.photos.filter(x => x.id !== p.id);
+  S.names.delete(p.filename);
+  if (urlCache.has(p.id)) { URL.revokeObjectURL(urlCache.get(p.id)); urlCache.delete(p.id); }
+  if (!silent) toast('已刪除照片');
+}
+async function sharePhoto(p) {
+  const file = new File([p.blob], p.filename, { type: 'image/jpeg' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: p.filename }); } catch (e) { if (e.name !== 'AbortError') toast('分享失敗：' + e.message); }
+  } else {
+    downloadBlob(p.blob, p.filename);
+    toast('此瀏覽器不支援直接分享，已改為下載');
+  }
+}
+
+/* ZIP（不壓縮，資料夾：設備巡檢/設備編號/檔名） */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function makeZip(files) {
+  const enc = new TextEncoder(); const parts = [], central = []; let offset = 0;
+  for (const f of files) {
+    const data = new Uint8Array(await f.blob.arrayBuffer()); const nm = enc.encode(f.name); const crc = crc32(data);
+    const dt = new Date(f.date);
+    const time = (dt.getHours() << 11) | (dt.getMinutes() << 5) | (dt.getSeconds() >> 1);
+    const date = ((Math.max(1980, dt.getFullYear()) - 1980) << 9) | ((dt.getMonth() + 1) << 5) | dt.getDate();
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, time, true); lh.setUint16(12, date, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh, nm, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, time, true); ch.setUint16(14, date, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, nm.length, true);
+    ch.setUint32(42, offset, true);
+    central.push(ch, nm);
+    offset += 30 + nm.length + data.length;
+  }
+  const cdSize = central.reduce((s, p) => s + p.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end], { type: 'application/zip' });
+}
+
+/* ---------------- 備份 / 還原設備設定 ---------------- */
+function exportCfg() {
+  const data = { app: 'plant-inspection-camera', version: 2, exportedAt: new Date().toISOString(), settings: S.set, devices: S.devices };
+  downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `設備巡檢_設定備份_${stamp14(new Date())}.json`);
+}
+async function importCfg(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data || !Array.isArray(data.devices)) throw new Error('格式不正確');
+    let add = 0, upd = 0;
+    for (const raw of data.devices) {
+      if (!raw || !raw.code || !raw.name) continue;
+      const d = {
+        id: raw.id || uid(), name: String(raw.name), code: String(raw.code), levelName: String(raw.levelName || '位置'),
+        start: Math.trunc(+raw.start || 0), direction: +raw.direction < 0 ? -1 : 1, step: Math.max(1, Math.trunc(+raw.step || 1)),
+        min: raw.min == null ? null : Math.trunc(+raw.min), max: raw.max == null ? null : Math.trunc(+raw.max),
+        current: Math.trunc(raw.current != null ? +raw.current : +raw.start || 0), createdAt: raw.createdAt || Date.now(),
+      };
+      const ex = S.devices.find(x => x.id === d.id || x.code.toLowerCase() === d.code.toLowerCase());
+      if (ex) { d.id = ex.id; Object.assign(ex, d); await saveDevice(ex); upd++; }
+      else { S.devices.push(d); await saveDevice(d); add++; }
+    }
+    sortDevices();
+    if (!cur() && S.devices[0]) { S.set.curId = S.devices[0].id; await saveSettings(); }
+    renderCamera(); renderDevices(); renderFilter();
+    toast(`還原完成：新增 ${add}、更新 ${upd} 台設備`);
+  } catch (e) { toast('還原失敗：' + e.message, 3500); }
+}
+
+/* ---------------- 路由 ---------------- */
+const route = () => (['camera', 'devices', 'gallery'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'camera');
+function show() {
+  const v = route();
+  $$('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + v));
+  $$('.tabbar a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
+  if (v === 'camera') { renderCamera(); if (!document.hidden) Cam.start(); } else Cam.stop();
+  if (v === 'devices') renderDevices();
+  if (v === 'gallery') renderGallery();
+}
+
+/* ---------------- 事件 ---------------- */
+function bind() {
+  window.addEventListener('hashchange', show);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) Cam.stop(); else if (route() === 'camera') Cam.start();
+  });
+  // 對話框通用關閉
+  $$('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+
+  // 相機
+  $('#shutter').onclick = () => capture();
+  $('#btnNext').onclick = () => move(+1);
+  $('#btnPrev').onclick = () => move(-1);
+  $('#btnFlip').onclick = async () => { S.set.facing = S.set.facing === 'user' ? 'environment' : 'user'; await saveSettings(); Cam.start(); };
+  $('#btnRetryCam').onclick = () => Cam.start();
+  $('#btnSysCam').onclick = () => { if (!cur()) return toast('請先選擇設備'); $('#sysCam').click(); };
+  $('#sysCam').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) capture(f); };
+  $('#thumb').onclick = () => {
+    const d = cur(); if (!d) return;
+    const list = S.photos.filter(p => p.deviceId === d.id);
+    if (list.length) openViewer(list, 0); else toast('此設備尚無照片');
+  };
+  $('#btnPickDev').onclick = () => { if (!S.devices.length) return openDevForm(); $('#pickSearch').value = ''; renderPick(); $('#dlgPick').showModal(); };
+  $('#pickSearch').oninput = renderPick;
+  $('#pickList').onclick = async e => { const b = e.target.closest('[data-pick]'); if (!b) return; await useDevice(b.dataset.pick); $('#dlgPick').close(); toast('已切換：' + cur().name + ' ' + cur().code); };
+  $('#btnPickManage').onclick = () => { $('#dlgPick').close(); location.hash = '#devices'; };
+  $('#posCard').onclick = () => {
+    const d = cur(); if (!d) return;
+    $('#posFormLbl').textContent = `${d.levelName}（${d.min ?? '不限'} ~ ${d.max ?? '不限'}）`;
+    $('#posForm').elements.pos.value = d.current; $('#posErr').textContent = '';
+    $('#dlgPos').showModal(); $('#posForm').elements.pos.select();
+  };
+  $('#posForm').onsubmit = async e => {
+    e.preventDefault(); const d = cur(); const n = numOrNull($('#posForm').elements.pos.value);
+    if (n == null || Number.isNaN(n)) { $('#posErr').textContent = '請輸入整數'; return; }
+    if (!inRange(d, n)) { $('#posErr').textContent = '超出上下限'; return; }
+    d.current = n; await saveDevice(d); $('#dlgPos').close(); renderCamera();
+  };
+  $('#btnFirstDev').onclick = () => openDevForm();
+  $('#btnSample').onclick = addSamples;
+
+  // 設定
+  $('#btnSettings').onclick = async () => {
+    $('#setAuto').checked = S.set.autoAdvance; $('#setDl').checked = S.set.autoDownload; $('#setStamp').checked = S.set.stamp; $('#setPad').value = String(S.set.pad);
+    let info = `共 ${S.devices.length} 台設備、${S.photos.length} 張照片。`;
+    try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); info += `已用 ${fmtSize(e.usage || 0)}／可用約 ${fmtSize(e.quota || 0)}。`; } } catch (e) {}
+    if (DB.mem) info += '⚠ 目前無法使用本機資料庫，關閉後資料不會保留。';
+    $('#storeInfo').textContent = info;
+    $('#dlgSet').showModal();
+  };
+  $('#setAuto').onchange = e => { S.set.autoAdvance = e.target.checked; saveSettings(); };
+  $('#setDl').onchange = e => { S.set.autoDownload = e.target.checked; saveSettings(); };
+  $('#setStamp').onchange = e => { S.set.stamp = e.target.checked; saveSettings(); };
+  $('#setPad').onchange = e => { S.set.pad = +e.target.value; saveSettings(); renderCamera(); };
+  $('#btnExportCfg').onclick = exportCfg;
+  $('#btnPresets').onclick = () => addSamples();
+  $('#btnImportCfg').onclick = () => $('#cfgFile').click();
+  $('#cfgFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importCfg(f); };
+
+  // 設備
+  $('#btnAddDev').onclick = () => openDevForm();
+  $('#devSearch').oninput = renderDevices;
+  $('#devList').onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.use) { await useDevice(b.dataset.use); location.hash = '#camera'; }
+    else if (b.dataset.edit) openDevForm(S.devices.find(d => d.id === b.dataset.edit));
+    else if (b.dataset.del) deleteDevice(b.dataset.del);
+  };
+  $('#dirSeg').onclick = e => { const b = e.target.closest('button'); if (b) setDir(+b.dataset.d); };
+  $('#devForm').addEventListener('input', updateDevPreview);
+  $('#devForm').onsubmit = submitDevForm;
+  $('#btnResetPos').onclick = () => { $('#devForm').elements.current.value = $('#devForm').elements.start.value; updateDevPreview(); };
+
+  // 照片
+  $('#galFilter').onchange = e => { S.filter = e.target.value; renderGallery(); };
+  $('#galGrid').onclick = e => { const b = e.target.closest('[data-ph]'); if (b) openViewer(filtered(), +b.dataset.ph); };
+  $('#btnZip').onclick = async () => {
+    const list = filtered(); if (!list.length) return;
+    toast('正在產生 ZIP…', 10000);
+    try {
+      const zip = await makeZip(list.slice().reverse().map(p => ({ name: `設備巡檢/${safe(p.deviceCode)}/${p.filename}`, blob: p.blob, date: p.createdAt })));
+      const tag = S.filter === 'all' ? '全部' : S.filter === 'orphan' ? '已刪除設備' : safe((S.devices.find(d => d.id === S.filter) || {}).code || '');
+      downloadBlob(zip, `設備巡檢_${tag}_${stamp14(new Date())}.zip`);
+      toast(`已匯出 ${list.length} 張照片`);
+    } catch (e) { toast('匯出失敗：' + e.message, 3500); }
+  };
+  $('#btnDelAll').onclick = async () => {
+    const list = filtered(); if (!list.length) return;
+    const r = await ask({ title: '刪除照片', msg: `確定刪除目前篩選的 <b>${list.length}</b> 張照片？此動作無法復原。<br>（已下載到手機的檔案不受影響）`, ok: '全部刪除', danger: true });
+    if (!r.ok) return;
+    for (const p of list) await removePhoto(p, true);
+    toast(`已刪除 ${list.length} 張照片`); renderGallery();
+  };
+
+  // 檢視器
+  $('#vwPrev').onclick = () => { S.viewIdx--; showViewer(); };
+  $('#vwNext').onclick = () => { S.viewIdx++; showViewer(); };
+  $('#vwShare').onclick = () => sharePhoto(S.viewList[S.viewIdx]);
+  $('#vwDl').onclick = () => { const p = S.viewList[S.viewIdx]; downloadBlob(p.blob, p.filename); };
+  $('#vwDel').onclick = async () => {
+    const p = S.viewList[S.viewIdx];
+    const r = await ask({ title: '刪除照片', msg: `確定刪除 ${esc(p.filename)}？此動作無法復原。`, ok: '刪除', danger: true });
+    if (!r.ok) return;
+    await removePhoto(p);
+    S.viewList.splice(S.viewIdx, 1);
+    if (S.viewIdx >= S.viewList.length) S.viewIdx = S.viewList.length - 1;
+    if (S.viewList.length) showViewer(); else $('#viewer').close();
+    renderCamera(); if (route() === 'gallery') renderGallery();
+  };
+  $('#viewer').addEventListener('close', () => { if (viewURL) { URL.revokeObjectURL(viewURL); viewURL = null; } $('#vwImg').removeAttribute('src'); });
+  // 左右滑動切換照片
+  let sx = null;
+  $('#vwImg').addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+  $('#vwImg').addEventListener('touchend', e => {
+    if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
+    if (Math.abs(dx) < 50) return;
+    if (dx < 0 && S.viewIdx < S.viewList.length - 1) { S.viewIdx++; showViewer(); }
+    if (dx > 0 && S.viewIdx > 0) { S.viewIdx--; showViewer(); }
+  });
+}
+
+/* ---------------- 啟動 ---------------- */
+async function init() {
+  bind();
+  const ok = await DB.open();
+  if (!ok) banner('⚠ 此開啟方式無法使用本機資料庫，資料不會保留。請用 https 網址或從主畫面圖示開啟。');
+  try {
+    const saved = await DB.get('kv', 'settings');
+    S.set = { ...DEFAULT_SETTINGS, ...(saved || {}) };
+    S.devices = await DB.all('devices'); sortDevices();
+    S.photos = (await DB.all('photos')).sort((a, b) => b.createdAt - a.createdAt);
+    S.photos.forEach(p => S.names.add(p.filename));
+  } catch (e) { banner('⚠ 讀取本機資料失敗：' + e.message); }
+  if (!S.set.seeded && S.devices.length === 0) await addSamples(true);   // 第一次開啟：自動建立預設設備
+  if (!cur() && S.devices[0]) { S.set.curId = S.devices[0].id; saveSettings(); }
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+  show();
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+init();
+</script>
+</body>
+</html>
