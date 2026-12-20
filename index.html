@@ -12,7 +12,7 @@
 <style>
 :root{
   --bg:#101418; --panel:#1b2128; --panel2:#242c35; --line:#323c47; --text:#eef2f5; --mute:#9aa7b4;
-  --accent:#ffb020; --accent-ink:#1a1200; --ok:#3ecf8e; --danger:#ff5d5d; --tab:58px;
+  --accent:#ffb020; --accent-ink:#1a1200; --ok:#3ecf8e; --danger:#ff5d5d; --tab:50px;
   --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -33,14 +33,15 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 /* tab bar */
 .tabbar{position:fixed;left:0;right:0;bottom:0;height:calc(var(--tab) + var(--safe-b));padding-bottom:var(--safe-b);
   display:flex;background:#0b0e11;border-top:1px solid #222a33;z-index:20}
-.tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mute);text-decoration:none;font-size:12px}
+.tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--mute);text-decoration:none;font-size:11px}
+.tabbar svg.i{width:20px;height:20px}
 .tabbar a.on{color:var(--accent)}
 
 /* camera */
 #video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
 #video{transform-origin:50% 50%}
-.zoom-row{display:flex;justify-content:center;gap:8px;margin-bottom:10px;min-height:34px}
-.zoom-row button{min-width:46px;height:34px;padding:0 10px;border-radius:17px;background:#000a;border:1px solid #ffffff30;font-size:13px;font-weight:700}
+.zoom-row{display:flex;justify-content:center;gap:6px;margin-bottom:6px;min-height:28px}
+.zoom-row button{min-width:38px;height:28px;padding:0 8px;border-radius:14px;background:#000a;border:1px solid #ffffff30;font-size:12px;font-weight:700}
 .zoom-row button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);opacity:1}
 .zoom-val{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);background:#000b;padding:6px 16px;border-radius:14px;font-size:22px;font-weight:800;opacity:0;transition:opacity .3s;pointer-events:none}
 .zoom-val.on{opacity:1}
@@ -48,26 +49,26 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .badge{position:absolute;top:4px;right:4px;background:var(--accent);color:var(--accent-ink);font-size:10px;font-weight:800;padding:1px 5px;border-radius:6px;font-style:normal}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
 #flash.on{opacity:.8;transition:none}
-.cam-top{position:absolute;left:0;right:0;top:0;padding:calc(10px + var(--safe-t)) 12px 18px;
-  background:linear-gradient(#000c,#0000);display:flex;gap:10px;align-items:flex-start}
-.dev-pill{flex:1;min-width:0;text-align:left;background:#0009;border:1px solid #ffffff2a;border-radius:14px;padding:8px 12px}
-.dev-pill .n{display:flex;align-items:center;gap:6px;font-weight:700;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dev-pill .c{color:var(--accent);font-size:13px;font-weight:600}
-.icon-btn{width:46px;height:46px;border-radius:50%;background:#0009;border:1px solid #ffffff2a;display:grid;place-items:center;flex:none}
-.pos-card{position:absolute;left:12px;top:calc(84px + var(--safe-t));background:#000a;border:1px solid #ffffff2a;border-radius:14px;padding:8px 14px;min-width:120px}
-.pos-card .lv{font-size:13px;color:var(--mute)}
-.pos-card .v{font-size:44px;font-weight:800;line-height:1.05;color:var(--accent);font-variant-numeric:tabular-nums}
-.pos-card .d{font-size:12px;color:var(--mute)}
-.cam-bottom{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 12px;background:linear-gradient(#0000,#000d 40%)}
-.name-prev{font-size:12px;color:#cfd6dd;text-align:center;margin-bottom:10px;word-break:break-all;font-family:ui-monospace,Consolas,monospace}
-.pos-row{display:flex;gap:10px;margin-bottom:14px}
-.pos-row button{flex:1;height:54px;border-radius:14px;background:#ffffff1c;border:1px solid #ffffff30;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
+.cam-top{position:absolute;left:0;right:0;top:0;padding:calc(8px + var(--safe-t)) 10px 10px;
+  background:linear-gradient(#0009,#0000);display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.dev-pill{flex:0 1 auto;min-width:0;max-width:75%;text-align:left;background:#0009;border:1px solid #ffffff2a;border-radius:12px;padding:5px 10px}
+.dev-pill .n{display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dev-pill .c{color:var(--accent);font-size:11px;font-weight:600}
+.icon-btn{width:38px;height:38px;border-radius:50%;background:#0009;border:1px solid #ffffff2a;display:grid;place-items:center;flex:none}
+.pos-card{position:absolute;left:10px;top:calc(62px + var(--safe-t));background:#0009;border:1px solid #ffffff2a;border-radius:12px;padding:4px 10px;min-width:80px}
+.pos-card .lv{font-size:11px;color:var(--mute)}
+.pos-card .v{font-size:30px;font-weight:800;line-height:1.05;color:var(--accent);font-variant-numeric:tabular-nums}
+.pos-card .d{font-size:10px;color:var(--mute)}
+.cam-bottom{position:absolute;left:0;right:0;bottom:0;padding:14px 10px 8px;background:linear-gradient(#0000,#000b 45%)}
+.name-prev{font-size:11px;color:#cfd6dd;text-align:center;margin-bottom:6px;word-break:break-all;font-family:ui-monospace,Consolas,monospace}
+.pos-row{display:flex;gap:8px;margin-bottom:8px}
+.pos-row button{flex:1;height:40px;border-radius:12px;background:#ffffff1c;border:1px solid #ffffff30;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
 .pos-row button.next{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);flex:1.4}
 .shutter-row{display:flex;align-items:center;justify-content:space-between;padding:0 6px}
-.thumb{width:58px;height:58px;border-radius:12px;overflow:hidden;border:2px solid #fff6;background:#222;display:grid;place-items:center}
+.thumb{width:44px;height:44px;border-radius:10px;overflow:hidden;border:2px solid #fff6;background:#222;display:grid;place-items:center}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.shutter{width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:#fff3;position:relative}
-.shutter::after{content:"";position:absolute;inset:6px;border-radius:50%;background:#fff;transition:transform .1s}
+.shutter{width:62px;height:62px;border-radius:50%;border:4px solid #fff;background:#fff3;position:relative}
+.shutter::after{content:"";position:absolute;inset:4px;border-radius:50%;background:#fff;transition:transform .1s}
 .shutter:active::after{transform:scale(.88)}
 .shutter.busy::after{background:var(--accent)}
 .cam-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;color:#cfd6dd;background:#0b0e11}
@@ -135,7 +136,7 @@ dialog::backdrop{background:#000b}
 .vw-nav.l{left:6px}.vw-nav.r{right:6px}
 .vw-bar{display:flex;gap:8px;padding:10px 12px calc(12px + var(--safe-b))}
 
-#toast{position:fixed;left:50%;bottom:calc(var(--tab) + var(--safe-b) + 250px);transform:translateX(-50%);background:#000d;border:1px solid #fff3;color:#fff;
+#toast{position:fixed;left:50%;bottom:calc(var(--tab) + var(--safe-b) + 190px);transform:translateX(-50%);background:#000d;border:1px solid #fff3;color:#fff;
   padding:10px 16px;border-radius:12px;font-size:14px;max-width:92vw;word-break:break-all;z-index:100;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center}
 #toast.on{opacity:1}
 #banner{position:fixed;left:0;right:0;top:0;z-index:90;background:#7a2a00;color:#fff;font-size:13px;padding:calc(6px + var(--safe-t)) 12px 6px;text-align:center}
@@ -157,7 +158,6 @@ dialog::backdrop{background:#000b}
   <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
-  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
 </svg>
 
 <div id="banner" class="hidden"></div>
@@ -186,7 +186,6 @@ dialog::backdrop{background:#000b}
       <div class="n"><span id="devName">尚未選擇設備</span><svg class="i" style="width:18px;height:18px"><use href="#i-down"/></svg></div>
       <div class="c" id="devCode"></div>
     </button>
-    <button class="icon-btn hidden" id="btnTorch" aria-label="閃光燈"><svg class="i"><use href="#i-bolt"/></svg></button>
     <button class="icon-btn" id="btnSettings" aria-label="設定"><svg class="i"><use href="#i-gear"/></svg></button>
   </div>
 
@@ -206,7 +205,7 @@ dialog::backdrop{background:#000b}
     <div class="shutter-row">
       <button class="thumb" id="thumb" aria-label="最近照片"><svg class="i" style="color:#888"><use href="#i-img"/></svg></button>
       <button class="shutter" id="shutter" aria-label="拍照"></button>
-      <button class="icon-btn" id="btnFlip" style="width:58px;height:58px" aria-label="切換前後鏡頭"><svg class="i"><use href="#i-flip"/></svg></button>
+      <button class="icon-btn" id="btnFlip" style="width:44px;height:44px" aria-label="切換前後鏡頭"><svg class="i"><use href="#i-flip"/></svg></button>
     </div>
   </div>
   <input type="file" id="sysCam" accept="image/*" capture="environment" class="hidden">
@@ -507,7 +506,7 @@ const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round
 const RES_EDGE = { max: Infinity, large: 3200, medium: 1920, small: 1280 };
 const Cam = {
   stream: null, track: null, ic: null, photoCaps: null, wake: null, starting: false,
-  zoom: 1, zmin: 1, zmax: 1, zoomMode: 'none', torch: false, torchOK: false,
+  zoom: 1, zmin: 1, zmax: 1, zoomMode: 'none',
   _zBusy: false, _zNext: null,
   async start() {
     if (this.starting) return; this.starting = true;
@@ -542,7 +541,7 @@ const Cam = {
   stop() {
     if (this.stream) this.stream.getTracks().forEach(t => t.stop());
     this.stream = null; this.track = null; this.ic = null;
-    this.zoom = 1; this.zoomMode = 'none'; this.torch = false; this.torchOK = false;
+    this.zoom = 1; this.zoomMode = 'none';
     const v = $('#video'); v.srcObject = null; v.style.transform = '';
     if (this.wake) { this.wake.release().catch(() => {}); this.wake = null; }
     renderCamTools();
@@ -557,7 +556,6 @@ const Cam = {
     } else {
       this.zoomMode = 'digital'; this.zmin = 1; this.zmax = 5; this.zoom = 1;   // 硬體不支援時用數位縮放（裁切）
     }
-    this.torchOK = !!caps.torch;
     this.applyCss();
     renderCamTools();
   },
@@ -586,18 +584,34 @@ const Cam = {
     const s = this.zoomMode === 'digital' && this.zoom > 1 ? `scale(${this.zoom})` : '';
     $('#video').style.transform = (m + s).trim();
   },
-  async setTorch(on) {
-    if (!this.track) return;
-    try { await this.track.applyConstraints({ advanced: [{ torch: on }] }); this.torch = on; }
-    catch (e) { toast('無法切換閃光燈'); }
-    renderCamTools();
+  // 等待預覽出現新畫面；逾時回傳 false
+  waitFrame(ms) {
+    const v = $('#video');
+    return new Promise(res => {
+      let done = false;
+      const finish = ok => { if (!done) { done = true; clearTimeout(t); clearInterval(iv); res(ok); } };
+      const t = setTimeout(() => finish(false), ms);
+      // 兩種訊號任一個成立就算有畫面：新影格回呼，或播放時間有前進
+      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => finish(true));
+      const t0 = v.currentTime;
+      const iv = setInterval(() => { if (v.currentTime !== t0) finish(true); }, 100);
+    });
   },
-  async reapply() {           // 部分手機拍照後會重設縮放與閃光燈
+  // 拍照後確認預覽有恢復；沒恢復就自動重新開啟相機（保留縮放倍率）
+  async ensureLive() {
     if (!this.track) return;
-    const adv = {};
-    if (this.zoomMode === 'hw') adv.zoom = this.zoom;
-    if (this.torchOK) adv.torch = this.torch;
-    if (Object.keys(adv).length) { try { await this.track.applyConstraints({ advanced: [adv] }); } catch (e) {} }
+    const v = $('#video');
+    v.play().catch(() => {});
+    if (document.hidden) return;   // App 在背景時不判斷
+    const ok = this.track.readyState === 'live' && await this.waitFrame(2500);
+    if (ok) {
+      // 只有真的放大過，才在預覽恢復後補送縮放設定
+      if (this.zoomMode === 'hw' && this.zoom > this.zmin) { try { await this.track.applyConstraints({ advanced: [{ zoom: this.zoom }] }); } catch (e) {} }
+      return;
+    }
+    const z = this.zoom;
+    await this.start();
+    if (z > 1 && this.track) this.setZoom(z);
   },
   async keepAwake() {
     try { if ('wakeLock' in navigator) this.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
@@ -614,9 +628,9 @@ const Cam = {
     if (this.ic && S.set.facing !== 'user') {
       try {
         const b = await Promise.race([this.ic.takePhoto(), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 5000))]);
-        this.reapply();
+        this.ensureLive();       // 不等待：照片先存，預覽在背景確認恢復
         if (b && b.size) return b;
-      } catch (e) { this.reapply(); /* 改用畫面擷取 */ }
+      } catch (e) { this.ensureLive(); /* 改用畫面擷取 */ }
     }
     if (!video.videoWidth) throw new Error('相機尚未就緒');
     const c = document.createElement('canvas');
@@ -628,12 +642,7 @@ const Cam = {
   },
 };
 
-function renderCamTools() {
-  const tb = $('#btnTorch');
-  tb.classList.toggle('hidden', !Cam.torchOK);
-  tb.classList.toggle('on', Cam.torch);
-  renderZoomRow();
-}
+function renderCamTools() { renderZoomRow(); }
 function renderZoomRow() {
   const row = $('#zoomRow');
   if (!Cam.track || Cam.zmax <= Cam.zmin) { row.innerHTML = ''; return; }
@@ -1052,7 +1061,6 @@ function bind() {
   $('#btnSample').onclick = addSamples;
 
   // 閃光燈、縮放
-  $('#btnTorch').onclick = () => Cam.setTorch(!Cam.torch);
   $('#zoomRow').onclick = e => { const b = e.target.closest('[data-z]'); if (b) Cam.setZoom(+b.dataset.z); };
   const cv = $('#view-camera');
   const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
@@ -1070,7 +1078,7 @@ function bind() {
     $('#setRes').value = S.set.res; $('#setQ').value = String(S.set.quality);
     const mr = Cam.maxRes();
     $('#camInfo').textContent = Cam.track
-      ? `這支手機相機最高約 ${mr || '未知'}；縮放：${Cam.zoomMode === 'hw' ? `相機縮放 ${Cam.zmin}~${Cam.zmax}×` : '數位縮放 1~5×（裁切）'}；閃光燈：${Cam.torchOK ? '支援' : '不支援'}。`
+      ? `這支手機相機最高約 ${mr || '未知'}；縮放：${Cam.zoomMode === 'hw' ? `相機縮放 ${Cam.zmin}~${Cam.zmax}×` : '數位縮放 1~5×（裁切）'}。`
       : '相機未開啟，無法顯示解析度資訊。';
     let info = `共 ${S.devices.length} 台設備、${S.photos.length} 張照片。`;
     try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); info += `已用 ${fmtSize(e.usage || 0)}／可用約 ${fmtSize(e.quota || 0)}。`; } } catch (e) {}
