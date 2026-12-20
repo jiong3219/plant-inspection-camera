@@ -1,6 +1,6 @@
-// 設備巡檢相機 — 離線快取
+﻿// 設備巡檢相機 — 離線快取
 // 有網路時先抓最新版（方便更新），沒網路時用快取，因此第一次開啟後即可離線使用。
-const CACHE = 'plant-inspection-camera-v2.1';
+const CACHE = 'plant-inspection-camera-v2.2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', e => {

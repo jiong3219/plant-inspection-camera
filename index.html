@@ -28,7 +28,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 /* views */
 .view{position:fixed;inset:0 0 calc(var(--tab) + var(--safe-b)) 0;display:none;overflow:auto}
 .view.active{display:block}
-#view-camera{overflow:hidden;background:#000}
+#view-camera{overflow:hidden;background:#000;touch-action:none}
 
 /* tab bar */
 .tabbar{position:fixed;left:0;right:0;bottom:0;height:calc(var(--tab) + var(--safe-b));padding-bottom:var(--safe-b);
@@ -38,7 +38,14 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 
 /* camera */
 #video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
-#video.mirror{transform:scaleX(-1)}
+#video{transform-origin:50% 50%}
+.zoom-row{display:flex;justify-content:center;gap:8px;margin-bottom:10px;min-height:34px}
+.zoom-row button{min-width:46px;height:34px;padding:0 10px;border-radius:17px;background:#000a;border:1px solid #ffffff30;font-size:13px;font-weight:700}
+.zoom-row button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);opacity:1}
+.zoom-val{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);background:#000b;padding:6px 16px;border-radius:14px;font-size:22px;font-weight:800;opacity:0;transition:opacity .3s;pointer-events:none}
+.zoom-val.on{opacity:1}
+.icon-btn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.badge{position:absolute;top:4px;right:4px;background:var(--accent);color:var(--accent-ink);font-size:10px;font-weight:800;padding:1px 5px;border-radius:6px;font-style:normal}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
 #flash.on{opacity:.8;transition:none}
 .cam-top{position:absolute;left:0;right:0;top:0;padding:calc(10px + var(--safe-t)) 12px 18px;
@@ -128,7 +135,7 @@ dialog::backdrop{background:#000b}
 .vw-nav.l{left:6px}.vw-nav.r{right:6px}
 .vw-bar{display:flex;gap:8px;padding:10px 12px calc(12px + var(--safe-b))}
 
-#toast{position:fixed;left:50%;bottom:calc(var(--tab) + var(--safe-b) + 170px);transform:translateX(-50%);background:#000d;border:1px solid #fff3;color:#fff;
+#toast{position:fixed;left:50%;bottom:calc(var(--tab) + var(--safe-b) + 250px);transform:translateX(-50%);background:#000d;border:1px solid #fff3;color:#fff;
   padding:10px 16px;border-radius:12px;font-size:14px;max-width:92vw;word-break:break-all;z-index:100;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center}
 #toast.on{opacity:1}
 #banner{position:fixed;left:0;right:0;top:0;z-index:90;background:#7a2a00;color:#fff;font-size:13px;padding:calc(6px + var(--safe-t)) 12px 6px;text-align:center}
@@ -150,6 +157,7 @@ dialog::backdrop{background:#000b}
   <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
 </svg>
 
 <div id="banner" class="hidden"></div>
@@ -158,6 +166,7 @@ dialog::backdrop{background:#000b}
 <section id="view-camera" class="view">
   <video id="video" playsinline muted autoplay></video>
   <div id="flash"></div>
+  <div class="zoom-val" id="zoomVal"></div>
 
   <div id="camMsg" class="cam-msg hidden">
     <svg class="i" style="width:48px;height:48px"><use href="#i-cam"/></svg>
@@ -177,6 +186,7 @@ dialog::backdrop{background:#000b}
       <div class="n"><span id="devName">尚未選擇設備</span><svg class="i" style="width:18px;height:18px"><use href="#i-down"/></svg></div>
       <div class="c" id="devCode"></div>
     </button>
+    <button class="icon-btn hidden" id="btnTorch" aria-label="閃光燈"><svg class="i"><use href="#i-bolt"/></svg></button>
     <button class="icon-btn" id="btnSettings" aria-label="設定"><svg class="i"><use href="#i-gear"/></svg></button>
   </div>
 
@@ -187,6 +197,7 @@ dialog::backdrop{background:#000b}
   </div>
 
   <div class="cam-bottom">
+    <div class="zoom-row" id="zoomRow"></div>
     <div class="name-prev" id="namePrev"></div>
     <div class="pos-row">
       <button id="btnPrev"><svg class="i"><use href="#i-left"/></svg><span>上一個</span></button>
@@ -218,6 +229,7 @@ dialog::backdrop{background:#000b}
     <div class="toolbar">
       <select id="galFilter"></select>
       <button class="btn" id="btnZip"><svg class="i"><use href="#i-dl"/></svg>匯出 ZIP</button>
+      <label class="chk" style="font-size:14px"><input type="checkbox" id="galUnexp">只看未匯出</label>
       <button class="btn dan" id="btnDelAll"><svg class="i"><use href="#i-trash"/></svg>全部刪除</button>
     </div>
     <div class="count" id="galCount"></div>
@@ -286,8 +298,13 @@ dialog::backdrop{background:#000b}
     <label class="set-row chk"><span>拍照後自動前進到下一個位置</span><input type="checkbox" id="setAuto"></label>
     <label class="set-row chk"><span>拍照後同時下載到手機（下載資料夾）</span><input type="checkbox" id="setDl"></label>
     <label class="set-row chk"><span>照片加上浮水印（設備、位置、時間）</span><input type="checkbox" id="setStamp"></label>
-    <div class="set-row"><span>位置數字補零位數</span>
-      <select id="setPad"><option value="0">不補零（90）</option><option value="2">2 位（09）</option><option value="3">3 位（090）</option><option value="4">4 位（0090）</option></select></div>
+    <div class="set-row"><span>照片解析度</span>
+      <select id="setRes"><option value="max">最高</option><option value="large">大（長邊 3200）</option><option value="medium">中（長邊 1920）</option><option value="small">小（長邊 1280）</option></select></div>
+    <div class="set-row"><span>JPG 畫質</span>
+      <select id="setQ"><option value="0.95">95%（建議）</option><option value="0.9">90%</option><option value="0.8">80%</option><option value="0.7">70%</option></select></div>
+    <div class="hint" id="camInfo"></div>
+    <div class="set-row"><span>未設上下限設備的層數位數</span>
+      <select id="setPad"><option value="0">不補零（9）</option><option value="2">2 位（09）</option><option value="3">3 位（009）</option></select></div>
     <div class="hint" id="storeInfo"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn grow" id="btnExportCfg">備份設備設定</button>
@@ -306,7 +323,7 @@ dialog::backdrop{background:#000b}
     <h2 id="askTitle"></h2>
     <div id="askMsg" style="line-height:1.6"></div>
     <label class="chk hidden" id="askChkRow"><input type="checkbox" id="askChk"><span id="askChkLbl"></span></label>
-    <div class="dlg-btns"><button class="btn" value="no">取消</button><button class="btn pri" value="ok" id="askOk">確定</button></div>
+    <div class="dlg-btns"><button class="btn" value="no" id="askNo">取消</button><button class="btn pri" value="ok" id="askOk">確定</button></div>
   </form>
 </dialog>
 
@@ -399,13 +416,15 @@ const DB = {
 };
 
 /* ---------------- 狀態 ---------------- */
-const DEFAULT_SETTINGS = { curId: null, facing: 'environment', autoAdvance: false, autoDownload: true, stamp: false, pad: 3 };
+const SETTINGS_VER = 3;
+const DEFAULT_SETTINGS = { curId: null, facing: 'environment', autoAdvance: false, autoDownload: false, stamp: false, pad: 2, res: 'large', quality: 0.95, v: SETTINGS_VER };
 const S = {
   devices: [],          // 設備
   photos: [],           // 照片（含 blob、thumb）
   names: new Set(),     // 已使用的檔名（避免重複）
   set: { ...DEFAULT_SETTINGS },
-  filter: 'all',
+  seq: {},              // 流水號：設備編號|層|日期 → 最後號碼（刪除照片不回收）
+  filter: 'all', onlyUnexp: false,
   viewList: [], viewIdx: -1,
 };
 const urlCache = new Map(); // photoId -> objectURL（縮圖）
@@ -420,15 +439,22 @@ const stamp14 = d => d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + 
 const fmtPos = (n, w) => (n < 0 ? '-' : '') + (w > 0 ? String(Math.abs(n)).padStart(w, '0') : String(Math.abs(n)));
 // 只移除檔案系統不允許的字元，保留中文
 const safe = s => String(s).trim().replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/\s+/g, '_');
-function buildName(d, pos, date) {
-  return `${safe(d.code)}_${safe(d.levelName)}${fmtPos(pos, +S.set.pad)}_${stamp14(date)}.jpg`;
+const ymd = d => d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate());
+// 層數位數：依設備上下限自動補零（上限 90 → 09），未設上下限時用設定值
+function posWidth(d) {
+  const w = [d.min, d.max].filter(v => v != null && !Number.isNaN(v)).map(v => String(Math.abs(v)).length);
+  return w.length ? Math.max(...w) : +S.set.pad;
 }
-function uniqueName(name) {
-  if (!S.names.has(name)) return name;
-  const base = name.replace(/\.jpg$/i, '');
-  let i = 2;
-  while (S.names.has(`${base}_${i}.jpg`)) i++;
-  return `${base}_${i}.jpg`;
+// 檔名：設備編號_層數階層名稱_流水號_年月日.jpg，例：C-210_90層_01_20261220.jpg
+function buildName(d, pos, date, seq) {
+  return `${safe(d.code)}_${fmtPos(pos, posWidth(d))}${safe(d.levelName)}_${String(seq).padStart(2, '0')}_${ymd(date)}.jpg`;
+}
+// 流水號：同設備、同層、同一天各自編號
+const seqKey = (d, pos, date) => `${d.code.toUpperCase()}|${pos}|${ymd(date)}`;
+function nextSeq(d, pos, date) {
+  let n = (S.seq[seqKey(d, pos, date)] || 0) + 1;
+  while (S.names.has(buildName(d, pos, date, n))) n++;
+  return n;
 }
 
 /* ---------------- 位置移動 ---------------- */
@@ -455,9 +481,9 @@ function toast(msg, ms = 2200) {
 }
 const vibrate = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 function banner(msg) { const b = $('#banner'); b.textContent = msg; b.classList.toggle('hidden', !msg); }
-function ask({ title, msg, ok = '確定', danger = false, check = null }) {
+function ask({ title, msg, ok = '確定', cancel = '取消', danger = false, check = null }) {
   const dlg = $('#dlgAsk');
-  $('#askTitle').textContent = title; $('#askMsg').innerHTML = msg;
+  $('#askTitle').textContent = title; $('#askMsg').innerHTML = msg; $('#askNo').textContent = cancel;
   $('#askOk').textContent = ok; $('#askOk').style.background = danger ? 'var(--danger)' : ''; $('#askOk').style.borderColor = danger ? 'var(--danger)' : '';
   $('#askChkRow').classList.toggle('hidden', !check); $('#askChk').checked = false;
   if (check) $('#askChkLbl').textContent = check;
@@ -478,8 +504,11 @@ const fmtTime = t => { const d = new Date(t); return `${d.getFullYear()}/${p2(d.
 const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
 
 /* ---------------- 相機 ---------------- */
+const RES_EDGE = { max: Infinity, large: 3200, medium: 1920, small: 1280 };
 const Cam = {
-  stream: null, ic: null, wake: null, starting: false,
+  stream: null, track: null, ic: null, photoCaps: null, wake: null, starting: false,
+  zoom: 1, zmin: 1, zmax: 1, zoomMode: 'none', torch: false, torchOK: false,
+  _zBusy: false, _zNext: null,
   async start() {
     if (this.starting) return; this.starting = true;
     this.stop();
@@ -493,11 +522,14 @@ const Cam = {
         video: { facingMode: { ideal: S.set.facing }, width: { ideal: 1920 }, height: { ideal: 1440 } },
       });
       video.srcObject = this.stream;
-      video.classList.toggle('mirror', S.set.facing === 'user');
       await video.play().catch(() => {});
-      const track = this.stream.getVideoTracks()[0];
-      this.ic = ('ImageCapture' in window) ? new ImageCapture(track) : null;
+      this.track = this.stream.getVideoTracks()[0];
+      this.ic = ('ImageCapture' in window) ? new ImageCapture(this.track) : null;
+      this.photoCaps = null;
+      if (this.ic) this.ic.getPhotoCapabilities().then(c => { this.photoCaps = c; }).catch(() => {});
       $('#camMsg').classList.add('hidden');
+      this.setupCaps();
+      setTimeout(() => { if (this.track && this.zoomMode !== 'hw') this.setupCaps(); }, 800); // 部分手機稍後才回報能力
       this.keepAwake();
     } catch (e) {
       const m = e && e.name === 'NotAllowedError' ? '相機權限被拒絕。請在瀏覽器網址列的設定中允許相機，或改用手機內建相機拍照。'
@@ -509,20 +541,82 @@ const Cam = {
   },
   stop() {
     if (this.stream) this.stream.getTracks().forEach(t => t.stop());
-    this.stream = null; this.ic = null;
-    $('#video').srcObject = null;
+    this.stream = null; this.track = null; this.ic = null;
+    this.zoom = 1; this.zoomMode = 'none'; this.torch = false; this.torchOK = false;
+    const v = $('#video'); v.srcObject = null; v.style.transform = '';
     if (this.wake) { this.wake.release().catch(() => {}); this.wake = null; }
+    renderCamTools();
+  },
+  setupCaps() {
+    if (!this.track) return;
+    let caps = {};
+    try { caps = this.track.getCapabilities ? this.track.getCapabilities() : {}; } catch (e) {}
+    if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+      this.zoomMode = 'hw'; this.zmin = caps.zoom.min; this.zmax = caps.zoom.max;
+      try { this.zoom = this.track.getSettings().zoom || this.zmin; } catch (e) { this.zoom = this.zmin; }
+    } else {
+      this.zoomMode = 'digital'; this.zmin = 1; this.zmax = 5; this.zoom = 1;   // 硬體不支援時用數位縮放（裁切）
+    }
+    this.torchOK = !!caps.torch;
+    this.applyCss();
+    renderCamTools();
+  },
+  setZoom(z) {
+    if (!this.track) return;
+    z = Math.round(Math.min(this.zmax, Math.max(this.zmin, z)) * 100) / 100;
+    if (z === this.zoom) return;
+    this.zoom = z;
+    if (this.zoomMode === 'hw') this.applyHwZoom(z);
+    this.applyCss();
+    showZoomVal();
+    renderZoomRow();
+  },
+  async applyHwZoom(z) {      // 連續縮放時只送出最新值
+    this._zNext = z;
+    if (this._zBusy) return;
+    this._zBusy = true;
+    while (this._zNext != null) {
+      const v = this._zNext; this._zNext = null;
+      try { await this.track.applyConstraints({ advanced: [{ zoom: v }] }); } catch (e) {}
+    }
+    this._zBusy = false;
+  },
+  applyCss() {
+    const m = S.set.facing === 'user' ? 'scaleX(-1) ' : '';
+    const s = this.zoomMode === 'digital' && this.zoom > 1 ? `scale(${this.zoom})` : '';
+    $('#video').style.transform = (m + s).trim();
+  },
+  async setTorch(on) {
+    if (!this.track) return;
+    try { await this.track.applyConstraints({ advanced: [{ torch: on }] }); this.torch = on; }
+    catch (e) { toast('無法切換閃光燈'); }
+    renderCamTools();
+  },
+  async reapply() {           // 部分手機拍照後會重設縮放與閃光燈
+    if (!this.track) return;
+    const adv = {};
+    if (this.zoomMode === 'hw') adv.zoom = this.zoom;
+    if (this.torchOK) adv.torch = this.torch;
+    if (Object.keys(adv).length) { try { await this.track.applyConstraints({ advanced: [adv] }); } catch (e) {} }
   },
   async keepAwake() {
     try { if ('wakeLock' in navigator) this.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
   },
+  maxRes() {
+    const c = this.photoCaps;
+    if (c && c.imageWidth && c.imageWidth.max) return `${c.imageWidth.max}×${c.imageHeight.max}`;
+    const v = $('#video');
+    return v.videoWidth ? `${v.videoWidth}×${v.videoHeight}` : '';
+  },
+  // 回傳相機原始影像（JPG）
   async grab() {
     const video = $('#video');
     if (this.ic && S.set.facing !== 'user') {
       try {
         const b = await Promise.race([this.ic.takePhoto(), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 5000))]);
+        this.reapply();
         if (b && b.size) return b;
-      } catch (e) { /* 改用畫面擷取 */ }
+      } catch (e) { this.reapply(); /* 改用畫面擷取 */ }
     }
     if (!video.videoWidth) throw new Error('相機尚未就緒');
     const c = document.createElement('canvas');
@@ -530,32 +624,61 @@ const Cam = {
     const g = c.getContext('2d');
     if (S.set.facing === 'user') { g.translate(c.width, 0); g.scale(-1, 1); }
     g.drawImage(video, 0, 0);
-    return await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('影像編碼失敗')), 'image/jpeg', 0.92));
+    return await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('影像編碼失敗')), 'image/jpeg', +S.set.quality));
   },
 };
 
-async function makeThumb(blob) {
-  try {
-    const bmp = await createImageBitmap(blob);
-    const s = Math.min(1, 360 / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    bmp.close && bmp.close();
-    return await new Promise(r => c.toBlob(b => r(b || blob), 'image/jpeg', 0.8));
-  } catch (e) { return blob; }
+function renderCamTools() {
+  const tb = $('#btnTorch');
+  tb.classList.toggle('hidden', !Cam.torchOK);
+  tb.classList.toggle('on', Cam.torch);
+  renderZoomRow();
 }
-async function stampImage(blob, lines) {
-  try {
-    const bmp = await createImageBitmap(blob);
-    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
-    const g = c.getContext('2d'); g.drawImage(bmp, 0, 0); bmp.close && bmp.close();
-    const fs = Math.round(Math.max(18, c.width / 38)), lh = fs * 1.35, pad = fs * 0.6, h = lines.length * lh + pad * 2;
-    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, c.height - h, c.width, h);
-    g.fillStyle = '#fff'; g.textBaseline = 'top'; g.font = `bold ${fs}px sans-serif`;
-    lines.forEach((l, i) => g.fillText(l, pad, c.height - h + pad + i * lh));
-    return await new Promise(r => c.toBlob(b => r(b || blob), 'image/jpeg', 0.92));
-  } catch (e) { return blob; }
+function renderZoomRow() {
+  const row = $('#zoomRow');
+  if (!Cam.track || Cam.zmax <= Cam.zmin) { row.innerHTML = ''; return; }
+  const presets = [1, 2, 5, 10].filter(p => p >= Cam.zmin && p <= Cam.zmax);
+  if (Cam.zmin < 1) presets.unshift(Cam.zmin);
+  const near = p => Math.abs(Cam.zoom - p) < 0.05;
+  let html = presets.map(p => `<button data-z="${p}" class="${near(p) ? 'on' : ''}">${p}×</button>`).join('');
+  if (!presets.some(near)) html += `<button class="on" disabled>${Cam.zoom.toFixed(1)}×</button>`;
+  row.innerHTML = html;
+}
+let zoomValT;
+function showZoomVal() {
+  const el = $('#zoomVal');
+  el.textContent = Cam.zoom.toFixed(1) + '×' + (Cam.zoomMode === 'digital' ? '（數位）' : '');
+  el.classList.add('on'); clearTimeout(zoomValT); zoomValT = setTimeout(() => el.classList.remove('on'), 900);
+}
+
+// 解碼一次：裁切（數位縮放）、縮小解析度、浮水印、縮圖
+async function processPhoto(blob, { crop = 1, stamp = null } = {}) {
+  let bmp;
+  try { bmp = await createImageBitmap(blob); } catch (e) { return { blob, w: 0, h: 0, thumb: blob }; }
+  let sx = 0, sy = 0, sw = bmp.width, sh = bmp.height;
+  if (crop > 1) { sw = Math.round(bmp.width / crop); sh = Math.round(bmp.height / crop); sx = Math.round((bmp.width - sw) / 2); sy = Math.round((bmp.height - sh) / 2); }
+  const s = Math.min(1, (RES_EDGE[S.set.res] || Infinity) / Math.max(sw, sh));
+  const w = Math.round(sw * s), h = Math.round(sh * s);
+  const toBlob = (c, q) => new Promise(r => c.toBlob(b => r(b), 'image/jpeg', q));
+  let out = blob;
+  if (s < 1 || crop > 1 || stamp) {           // 需要重新編碼時才重新壓縮，否則保留相機原檔
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.drawImage(bmp, sx, sy, sw, sh, 0, 0, w, h);
+    if (stamp) {
+      const fs = Math.round(Math.max(18, w / 38)), lh = fs * 1.35, pad = fs * 0.6, bh = stamp.length * lh + pad * 2;
+      g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, h - bh, w, bh);
+      g.fillStyle = '#fff'; g.textBaseline = 'top'; g.font = `bold ${fs}px sans-serif`;
+      stamp.forEach((l, i) => g.fillText(l, pad, h - bh + pad + i * lh));
+    }
+    out = (await toBlob(c, +S.set.quality)) || blob;
+  }
+  const ts = Math.min(1, 360 / Math.max(w, h));
+  const tc = document.createElement('canvas'); tc.width = Math.max(1, Math.round(w * ts)); tc.height = Math.max(1, Math.round(h * ts));
+  tc.getContext('2d').drawImage(bmp, sx, sy, sw, sh, 0, 0, tc.width, tc.height);
+  const thumb = (await toBlob(tc, 0.8)) || out;
+  bmp.close && bmp.close();
+  return { blob: out, w, h, thumb };
 }
 
 let busy = false;
@@ -565,23 +688,27 @@ async function capture(fromBlob) {
   if (busy) return;            // 序列化拍照，避免同時寫入
   busy = true; $('#shutter').classList.add('busy');
   try {
-    let blob = fromBlob || await Cam.grab();
+    const raw = fromBlob || await Cam.grab();
     const fl = $('#flash'); fl.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => fl.classList.remove('on')));
     vibrate(30);
     const now = new Date();
     const pos = d.current;
-    if (S.set.stamp) blob = await stampImage(blob, [`${d.name} ${d.code}　${d.levelName} ${pos}`, fmtTime(now)]);
-    const filename = uniqueName(buildName(d, pos, now));
+    const crop = !fromBlob && Cam.zoomMode === 'digital' ? Cam.zoom : 1;
+    const ph = await processPhoto(raw, { crop, stamp: S.set.stamp ? [`${d.name} ${d.code}　${d.levelName} ${pos}`, fmtTime(now)] : null });
+    const seq = nextSeq(d, pos, now);
+    const filename = buildName(d, pos, now, seq);
     S.names.add(filename);
+    S.seq[seqKey(d, pos, now)] = seq;
     const rec = {
       id: uid(), deviceId: d.id, deviceCode: d.code, deviceName: d.name, levelName: d.levelName,
-      position: pos, filename, createdAt: now.getTime(), size: blob.size, blob, thumb: await makeThumb(blob),
+      position: pos, seq, filename, createdAt: now.getTime(), size: ph.blob.size, width: ph.w, height: ph.h,
+      exportedAt: S.set.autoDownload ? now.getTime() : null, blob: ph.blob, thumb: ph.thumb,
     };
-    try { await DB.put('photos', rec); }
+    try { await DB.put('photos', rec); await DB.put('kv', S.seq, 'seq'); }
     catch (e) { S.names.delete(filename); throw new Error('儲存失敗（' + (e && e.name === 'QuotaExceededError' ? '儲存空間不足' : (e && e.message || e)) + '）'); }
     S.photos.unshift(rec);
-    if (S.set.autoDownload) downloadBlob(blob, filename);
-    toast('已儲存：' + filename);
+    if (S.set.autoDownload) downloadBlob(ph.blob, filename);
+    toast(`已儲存：${filename}${ph.w ? `（${ph.w}×${ph.h}）` : ''}`);
     if (S.set.autoAdvance) await move(+1); else renderCamera();
   } catch (e) {
     toast('拍照失敗：' + (e && e.message || e), 3500);
@@ -607,7 +734,8 @@ function renderCamera() {
     $('#nextLbl').textContent = nx == null ? '已到終點' : `下一個 ${nx}`;
     $('#btnNext').disabled = nx == null;
     $('#btnPrev').disabled = pv == null;
-    $('#namePrev').textContent = buildName(d, d.current, new Date()).replace(/_\d{14}\.jpg$/, '_年月日時分秒.jpg');
+    const now = new Date();
+    $('#namePrev').textContent = '下一張：' + buildName(d, d.current, now, nextSeq(d, d.current, now));
   } else {
     $('#btnNext').disabled = $('#btnPrev').disabled = true; $('#nextLbl').textContent = '下一個'; $('#namePrev').textContent = '';
   }
@@ -690,7 +818,7 @@ function updateDevPreview() {
   const p = editing && v.current != null && !Number.isNaN(v.current) ? v.current : v.start;
   const seq = [p]; let n = p;
   for (let i = 0; i < 3; i++) { n = n + v.direction * v.step; if (!inRange(v, n)) break; seq.push(n); }
-  $('#devPreview').innerHTML = `巡檢順序：${seq.join(' → ')}${seq.length === 4 ? ' …' : '（終點）'}<br>檔名範例：${esc(buildName(v, p, new Date()))}`;
+  $('#devPreview').innerHTML = `巡檢順序：${seq.join(' → ')}${seq.length === 4 ? ' …' : '（終點）'}<br>檔名範例：${esc(buildName(v, p, new Date(), 1))}`;
 }
 async function submitDevForm(ev) {
   ev.preventDefault();
@@ -754,7 +882,8 @@ function renderPick() {
 /* ---------------- 畫面：照片 ---------------- */
 function filtered() {
   const f = S.filter;
-  return S.photos.filter(p => f === 'all' || p.deviceId === f || (f === 'orphan' && !S.devices.some(d => d.id === p.deviceId)));
+  return S.photos.filter(p => (f === 'all' || p.deviceId === f || (f === 'orphan' && !S.devices.some(d => d.id === p.deviceId)))
+    && (!S.onlyUnexp || !p.exportedAt));
 }
 function renderFilter() {
   const sel = $('#galFilter');
@@ -770,10 +899,12 @@ function renderGallery() {
   renderFilter();
   const list = filtered();
   const total = list.reduce((s, p) => s + (p.size || 0), 0);
-  $('#galCount').textContent = list.length ? `${list.length} 張・${fmtSize(total)}` : '';
+  const un = list.filter(p => !p.exportedAt).length;
+  $('#galCount').textContent = list.length ? `${list.length} 張・${fmtSize(total)}・未匯出 ${un} 張` : '';
   $('#btnZip').disabled = $('#btnDelAll').disabled = !list.length;
+  $('#galUnexp').checked = S.onlyUnexp;
   $('#galGrid').innerHTML = list.length ? list.map((p, i) => `
-    <button class="ph" data-ph="${i}"><img loading="lazy" src="${thumbURL(p)}" alt=""><span>${esc(p.levelName)} ${p.position}・${esc(p.deviceCode)}</span></button>`).join('')
+    <button class="ph" data-ph="${i}"><img loading="lazy" src="${thumbURL(p)}" alt="">${p.exportedAt ? '' : '<i class="badge">未匯出</i>'}<span>${esc(p.levelName)} ${p.position}・${esc(p.deviceCode)}</span></button>`).join('')
     : '<div class="empty" style="grid-column:1/-1">沒有照片</div>';
 }
 let viewURL = null;
@@ -788,7 +919,7 @@ function showViewer() {
   viewURL = URL.createObjectURL(p.blob);
   $('#vwImg').src = viewURL;
   $('#vwName').textContent = p.filename;
-  $('#vwMeta').textContent = `${p.deviceName} ${p.deviceCode}・${p.levelName} ${p.position}・${fmtTime(p.createdAt)}・${fmtSize(p.size || p.blob.size)}（${S.viewIdx + 1}/${S.viewList.length}）`;
+  $('#vwMeta').textContent = `${p.deviceName} ${p.deviceCode}・${p.levelName} ${p.position}・${fmtTime(p.createdAt)}・${p.width ? p.width + '×' + p.height + '・' : ''}${fmtSize(p.size || p.blob.size)}・${p.exportedAt ? '已匯出' : '未匯出'}（${S.viewIdx + 1}/${S.viewList.length}）`;
   $('#vwPrev').classList.toggle('hidden', S.viewIdx <= 0);
   $('#vwNext').classList.toggle('hidden', S.viewIdx >= S.viewList.length - 1);
 }
@@ -920,9 +1051,27 @@ function bind() {
   $('#btnFirstDev').onclick = () => openDevForm();
   $('#btnSample').onclick = addSamples;
 
+  // 閃光燈、縮放
+  $('#btnTorch').onclick = () => Cam.setTorch(!Cam.torch);
+  $('#zoomRow').onclick = e => { const b = e.target.closest('[data-z]'); if (b) Cam.setZoom(+b.dataset.z); };
+  const cv = $('#view-camera');
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  let pinch = null;
+  cv.addEventListener('touchstart', e => { if (e.touches.length === 2) pinch = { d: dist(e.touches), z: Cam.zoom }; }, { passive: true });
+  cv.addEventListener('touchmove', e => {
+    if (pinch && e.touches.length === 2) { e.preventDefault(); Cam.setZoom(pinch.z * dist(e.touches) / pinch.d); }
+  }, { passive: false });
+  cv.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; });
+  cv.addEventListener('wheel', e => { if (!Cam.track) return; e.preventDefault(); Cam.setZoom(Cam.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
+
   // 設定
   $('#btnSettings').onclick = async () => {
     $('#setAuto').checked = S.set.autoAdvance; $('#setDl').checked = S.set.autoDownload; $('#setStamp').checked = S.set.stamp; $('#setPad').value = String(S.set.pad);
+    $('#setRes').value = S.set.res; $('#setQ').value = String(S.set.quality);
+    const mr = Cam.maxRes();
+    $('#camInfo').textContent = Cam.track
+      ? `這支手機相機最高約 ${mr || '未知'}；縮放：${Cam.zoomMode === 'hw' ? `相機縮放 ${Cam.zmin}~${Cam.zmax}×` : '數位縮放 1~5×（裁切）'}；閃光燈：${Cam.torchOK ? '支援' : '不支援'}。`
+      : '相機未開啟，無法顯示解析度資訊。';
     let info = `共 ${S.devices.length} 台設備、${S.photos.length} 張照片。`;
     try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); info += `已用 ${fmtSize(e.usage || 0)}／可用約 ${fmtSize(e.quota || 0)}。`; } } catch (e) {}
     if (DB.mem) info += '⚠ 目前無法使用本機資料庫，關閉後資料不會保留。';
@@ -933,6 +1082,8 @@ function bind() {
   $('#setDl').onchange = e => { S.set.autoDownload = e.target.checked; saveSettings(); };
   $('#setStamp').onchange = e => { S.set.stamp = e.target.checked; saveSettings(); };
   $('#setPad').onchange = e => { S.set.pad = +e.target.value; saveSettings(); renderCamera(); };
+  $('#setRes').onchange = e => { S.set.res = e.target.value; saveSettings(); };
+  $('#setQ').onchange = e => { S.set.quality = +e.target.value; saveSettings(); };
   $('#btnExportCfg').onclick = exportCfg;
   $('#btnPresets').onclick = () => addSamples();
   $('#btnImportCfg').onclick = () => $('#cfgFile').click();
@@ -955,14 +1106,31 @@ function bind() {
   // 照片
   $('#galFilter').onchange = e => { S.filter = e.target.value; renderGallery(); };
   $('#galGrid').onclick = e => { const b = e.target.closest('[data-ph]'); if (b) openViewer(filtered(), +b.dataset.ph); };
+  $('#galUnexp').onchange = e => { S.onlyUnexp = e.target.checked; renderGallery(); };
   $('#btnZip').onclick = async () => {
     const list = filtered(); if (!list.length) return;
-    toast('正在產生 ZIP…', 10000);
+    const un = list.filter(p => !p.exportedAt);
+    let target = list;
+    if (un.length && un.length < list.length) {
+      const r = await ask({ title: '匯出 ZIP', msg: `目前篩選共 ${list.length} 張，其中 <b>${un.length}</b> 張尚未匯出。<br>預設只匯出未匯出的照片。`, ok: '匯出', check: '包含已匯出過的照片' });
+      if (!r.ok) return;
+      target = r.checked ? list : un;
+    }
+    toast('正在產生 ZIP…', 15000);
     try {
-      const zip = await makeZip(list.slice().reverse().map(p => ({ name: `設備巡檢/${safe(p.deviceCode)}/${p.filename}`, blob: p.blob, date: p.createdAt })));
+      const zip = await makeZip(target.slice().reverse().map(p => ({ name: `設備巡檢/${safe(p.deviceCode)}/${p.filename}`, blob: p.blob, date: p.createdAt })));
       const tag = S.filter === 'all' ? '全部' : S.filter === 'orphan' ? '已刪除設備' : safe((S.devices.find(d => d.id === S.filter) || {}).code || '');
       downloadBlob(zip, `設備巡檢_${tag}_${stamp14(new Date())}.zip`);
-      toast(`已匯出 ${list.length} 張照片`);
+      const t = Date.now();
+      for (const p of target) { p.exportedAt = t; await DB.put('photos', p); }
+      toast(`已匯出 ${target.length} 張照片`);
+      renderGallery();
+      const r2 = await ask({ title: '清除 App 內的照片？', msg: `ZIP 已產生（${target.length} 張，${fmtSize(zip.size)}）。<br>請先確認 ZIP 已存到手機的「下載」資料夾，再清除這些照片以釋放空間。此動作無法復原。`, ok: '清除這些照片', cancel: '保留', danger: true });
+      if (r2.ok) {
+        for (const p of target) await removePhoto(p, true);
+        toast(`已清除 ${target.length} 張照片`);
+        renderGallery(); renderCamera();
+      }
     } catch (e) { toast('匯出失敗：' + e.message, 3500); }
   };
   $('#btnDelAll').onclick = async () => {
@@ -977,7 +1145,10 @@ function bind() {
   $('#vwPrev').onclick = () => { S.viewIdx--; showViewer(); };
   $('#vwNext').onclick = () => { S.viewIdx++; showViewer(); };
   $('#vwShare').onclick = () => sharePhoto(S.viewList[S.viewIdx]);
-  $('#vwDl').onclick = () => { const p = S.viewList[S.viewIdx]; downloadBlob(p.blob, p.filename); };
+  $('#vwDl').onclick = async () => {
+    const p = S.viewList[S.viewIdx]; downloadBlob(p.blob, p.filename);
+    if (!p.exportedAt) { p.exportedAt = Date.now(); await DB.put('photos', p); showViewer(); if (route() === 'gallery') renderGallery(); }
+  };
   $('#vwDel').onclick = async () => {
     const p = S.viewList[S.viewIdx];
     const r = await ask({ title: '刪除照片', msg: `確定刪除 ${esc(p.filename)}？此動作無法復原。`, ok: '刪除', danger: true });
@@ -1008,6 +1179,10 @@ async function init() {
   try {
     const saved = await DB.get('kv', 'settings');
     S.set = { ...DEFAULT_SETTINGS, ...(saved || {}) };
+    if (saved && !(saved.v >= SETTINGS_VER)) {   // 舊版升級：改為不自動下載、新檔名的層數位數
+      S.set.autoDownload = false; S.set.pad = 2; S.set.v = SETTINGS_VER; await saveSettings();
+    }
+    S.seq = (await DB.get('kv', 'seq')) || {};
     S.devices = await DB.all('devices'); sortDevices();
     S.photos = (await DB.all('photos')).sort((a, b) => b.createdAt - a.createdAt);
     S.photos.forEach(p => S.names.add(p.filename));
